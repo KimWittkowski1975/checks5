@@ -323,11 +323,11 @@ if ($action == 'create') {
         // Protocol header info
         print '<table class="border centpercent tableforfield">';
         print '<tr><td class="fieldname">'.$langs->trans("Ref").'</td><td>'.$object->ref.'</td></tr>';
-        print '<tr><td class="fieldname">'.$langs->trans("Product").'</td><td>';
+        print '<tr><td class="fieldname">'.$langs->trans("Project").'</td><td>';
         if ($object->fk_project > 0) {
-            $prod = new Product($db);
-            if ($prod->fetch($object->fk_project) > 0) {
-                print $prod->getNomUrl(1);
+            $proj = new Project($db);
+            if ($proj->fetch($object->fk_project) > 0) {
+                print $proj->getNomUrl(1);
             }
         }
         print '</td></tr>';
