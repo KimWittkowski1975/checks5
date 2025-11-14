@@ -98,29 +98,15 @@ if (empty($reshook)) {
         if (!$error) {
             $object->ref = $object->getNextNumRef();
             $object->fk_project = GETPOST('fk_project', 'int');
+            $object->fk_template = GETPOST('fk_template', 'int');
             $object->serial_number = GETPOST('serial_number', 'alpha');
             $object->status = 0; // Draft
 
-            // Auto-select template based on project
-            if ($object->fk_project > 0) {
-                $sql = "SELECT rowid FROM ".MAIN_DB_PREFIX."checks5_template WHERE fk_project = ".$object->fk_project." AND active = 1 LIMIT 1";
-                $resql = $db->query($sql);
-                if ($resql && $db->num_rows($resql) > 0) {
-                    $obj = $db->fetch_object($resql);
-                    $object->fk_template = $obj->rowid;
-                } else {
-                    setEventMessages("No active template found for selected project", null, 'errors');
-                    $error++;
-                }
-            } else {
-                setEventMessages("Please select a project", null, 'errors');
-                $error++;
-            }
-
             // Validation - check if we have a valid template
-            if (!$error && (empty($object->fk_template) || $object->fk_template == -1)) {
-                setEventMessages("No template could be determined for the selected project", null, 'errors');
+            if (empty($object->fk_template) || $object->fk_template <= 0) {
+                setEventMessages("Please select a template", null, 'errors');
                 $error++;
+                $action = 'create';
             }
 
             if (!$error) {
@@ -254,49 +240,36 @@ if ($action == 'create') {
 
     print '<table class="border centpercent tableforfieldcreate">'."\n";
 
-    // Project (only show projects that have templates)
-    print '<tr><td class="fieldrequired">'.$langs->trans("Project").'</td><td>';
+    // Template (manual selection)
+    print '<tr><td class="fieldrequired">'.$langs->trans("Template").'</td><td>';
     
-    // Get projects that have templates
-    $sql = "SELECT DISTINCT p.rowid, p.ref, p.title as label, t.rowid as template_id, t.ref as template_ref, t.label as template_label, t.version";
-    $sql .= " FROM ".MAIN_DB_PREFIX."projet p";
-    $sql .= " INNER JOIN ".MAIN_DB_PREFIX."checks5_template t ON t.fk_project = p.rowid";
-    $sql .= " WHERE t.active = 1";
-    $sql .= " ORDER BY p.ref";
+    // Get all active templates
+    $sql = "SELECT rowid, ref, label, version";
+    $sql .= " FROM ".MAIN_DB_PREFIX."checks5_template";
+    $sql .= " WHERE active = 1";
+    $sql .= " ORDER BY ref";
     
     $resql = $db->query($sql);
-    $project_options = array();
-    $project_templates = array(); // Map project_id -> template_id
+    $template_options = array();
     
     if ($resql) {
         while ($obj = $db->fetch_object($resql)) {
-            $project_options[$obj->rowid] = $obj->ref . ' - ' . $obj->label . ' (Template: ' . $obj->template_ref . ')';
-            $project_templates[$obj->rowid] = $obj->template_id;
+            $template_options[$obj->rowid] = $obj->ref . ' - ' . $obj->label . ' (v' . $obj->version . ')';
         }
     }
     
-    if (count($project_options) > 0) {
-        print $form->selectarray('fk_project', $project_options, GETPOST('fk_project', 'int'), 1);
-        print '<br><em>Only projects with available templates are shown.</em>';
+    if (count($template_options) > 0) {
+        print $form->selectarray('fk_template', $template_options, GETPOST('fk_template', 'int'), 1);
     } else {
-        print '<em>No projects with templates found. Please create templates first.</em>';
+        print '<em>No active templates found. Please create a template first.</em>';
     }
     print '</td></tr>';
 
-    // Template (hidden - auto-selected based on project)
-    print '<input type="hidden" name="fk_template" id="fk_template" value="">';
-    
-    // Show selected template info
-    $selected_project = GETPOST('fk_project', 'int');
-    if ($selected_project > 0 && isset($project_templates[$selected_project])) {
-        print '<tr><td>'.$langs->trans("Template").'</td><td>';
-        $template_obj = new Checks5Template($db);
-        if ($template_obj->fetch($project_templates[$selected_project]) > 0) {
-            print $template_obj->ref . ' - ' . $template_obj->label . ' (v' . $template_obj->version . ')';
-            print '<script>document.getElementById("fk_template").value = "' . $project_templates[$selected_project] . '";</script>';
-        }
-        print '</td></tr>';
-    }
+    // Project (optional - for reference only)
+    print '<tr><td>'.$langs->trans("Project").'</td><td>';
+    print $form->select_projects('', 'fk_project', '', 0, 0, 1, 0, 0, 0, 0, '', 1, 0, 'maxwidth500 widthcentpercentminusx');
+    print '<br><em>Optional: Link this protocol to a project for organizational purposes.</em>';
+    print '</td></tr>';
 
     // Serial Number
     print '<tr><td class="fieldrequired">'.$langs->trans("SerialNumber").'</td><td>';

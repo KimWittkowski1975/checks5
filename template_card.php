@@ -108,7 +108,6 @@ if (empty($reshook)) {
             } else {
                 $object->label = GETPOST('label', 'alpha');
                 $object->description = GETPOST('description', 'alpha');
-                $object->fk_project = GETPOST('fk_project', 'int');
                 $object->active = GETPOST('active', 'int');
                 $object->checkpoints = GETPOST('checkpoints', 'array');
 
@@ -129,7 +128,6 @@ if (empty($reshook)) {
             $object->ref = $object->getNextNumRef();
             $object->label = GETPOST('label', 'alpha');
             $object->description = GETPOST('description', 'alpha');
-            $object->fk_project = GETPOST('fk_project', 'int');
             $object->active = 1;
             $object->version = 1;
             $object->checkpoints = GETPOST('checkpoints', 'array');
@@ -173,40 +171,33 @@ if (empty($reshook)) {
 
     // Action to clone template
     if ($action == 'confirm_clone' && !empty($user->rights->checks5->write)) {
-        $fk_project = GETPOST('fk_project', 'int');
         $label = GETPOST('label', 'alpha');
         
-        if (empty($fk_project)) {
-            setEventMessages($langs->trans("ErrorFieldRequired", $langs->trans("Product")), null, 'errors');
-            $action = 'clone';
+        // Create new template object for cloning
+        $newTemplate = new Checks5Template($db);
+        $newTemplate->ref = $newTemplate->getNextNumRef();
+        $newTemplate->version = '1';
+        $newTemplate->label = !empty($label) ? $label : $object->label;
+        $newTemplate->description = $object->description;
+        $newTemplate->active = 1;
+        
+        // Load checkpoints from original template
+        $object->fetchCheckpoints();
+        $newTemplate->checkpoints = array();
+        if (!empty($object->checkpoints)) {
+            foreach ($object->checkpoints as $checkpoint_id => $position) {
+                $newTemplate->checkpoints[$checkpoint_id] = $position;
+            }
+        }
+        
+        $result = $newTemplate->create($user);
+        if ($result > 0) {
+            setEventMessages($langs->trans("TemplateCloned"), null, 'mesgs');
+            header("Location: ".dol_buildpath('/custom/checks5/template_card.php', 1).'?id='.$result);
+            exit;
         } else {
-            // Create new template object for cloning
-            $newTemplate = new Checks5Template($db);
-            $newTemplate->ref = $newTemplate->getNextNumRef();
-            $newTemplate->version = '1';
-            $newTemplate->label = !empty($label) ? $label : $object->label;
-            $newTemplate->description = $object->description;
-            $newTemplate->fk_project = $fk_project;
-            $newTemplate->active = 1;
-            
-            // Load checkpoints from original template
-            $object->fetchCheckpoints();
-            $newTemplate->checkpoints = array();
-            if (!empty($object->checkpoints)) {
-                foreach ($object->checkpoints as $checkpoint_id => $position) {
-                    $newTemplate->checkpoints[$checkpoint_id] = $position;
-                }
-            }
-            
-            $result = $newTemplate->create($user);
-            if ($result > 0) {
-                setEventMessages($langs->trans("TemplateCloned"), null, 'mesgs');
-                header("Location: ".dol_buildpath('/custom/checks5/template_card.php', 1).'?id='.$result);
-                exit;
-            } else {
-                setEventMessages($newTemplate->error, $newTemplate->errors, 'errors');
-                $action = 'clone';
-            }
+            setEventMessages($newTemplate->error, $newTemplate->errors, 'errors');
+            $action = 'clone';
         }
     }
 }
@@ -242,11 +233,6 @@ if ($action == 'create' && $user->rights->checks5->write) {
     print '<textarea class="flat" name="description" rows="8" cols="72">';
     print dol_escape_htmltag(GETPOST('description', 'alpha'));
     print '</textarea>';
-    print '</td></tr>';
-
-    // Product (Single selection)
-    print '<tr><td class="fieldrequired">'.$langs->trans("Product").'</td><td>';
-    $form->select_produits(GETPOST('fk_project', 'int'), 'fk_project', '', 0, 0, 1, 2, '', 1, array(), 0, '1', 0, 'maxwidth500 widthcentpercentminusx');
     print '</td></tr>';
 
     // Checkpoints - New dynamic interface
@@ -433,11 +419,6 @@ if ($action == 'clone' && $user->rights->checks5->write) {
     print $object->ref.' v'.$object->version.' - '.$object->label;
     print '</td></tr>';
 
-    // New product
-    print '<tr><td class="fieldrequired">'.$langs->trans("NewProduct").'</td><td>';
-    print $form->select_produits('', 'fk_project', '', 0, 0, 1, 2, '', 1, array(), 0, '1', 0, 'maxwidth500 widthcentpercentminusx');
-    print '</td></tr>';
-
     // New label (optional)
     print '<tr><td>'.$langs->trans("NewLabel").' ('.$langs->trans("Optional").')</td><td>';
     print '<input class="flat" type="text" size="36" name="label" value="'.dol_escape_htmltag($object->label).'">';
@@ -509,11 +490,6 @@ if ($action == 'edit' && $user->rights->checks5->write) {
     print '<textarea class="flat" name="description" rows="8" cols="72">';
     print $object->description;
     print '</textarea>';
-    print '</td></tr>';
-
-    // Product (Single selection)
-    print '<tr><td class="fieldrequired">'.$langs->trans("Product").'</td><td>';
-    $form->select_produits($object->fk_project, 'fk_project', '', 0, 0, 1, 2, '', 1, array(), 0, '1', 0, 'maxwidth500 widthcentpercentminusx');
     print '</td></tr>';
 
     // Checkpoints - Dynamic interface for edit mode
