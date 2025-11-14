@@ -30,6 +30,7 @@ $id = GETPOST('id', 'int');
 $action = GETPOST('action', 'aZ09');
 $massaction = GETPOST('massaction', 'alpha');
 $toselect = GETPOST('toselect', 'array');
+$protocol_order = GETPOST('protocol_order', 'alpha');
 $confirm = GETPOST('confirm', 'alpha');
 
 // Security check
@@ -61,9 +62,11 @@ if ($action == 'generate_report' && !empty($toselect)) {
     require_once DOL_DOCUMENT_ROOT.'/core/lib/pdf.lib.php';
     require_once DOL_DOCUMENT_ROOT.'/core/lib/files.lib.php';
     
+    // Get order from hidden field
+    $order_string = $protocol_order ? $protocol_order : implode(',', $toselect);
+    
     // Redirect to combined report generation
-    $protocol_ids = implode(',', $toselect);
-    header("Location: ".dol_buildpath('/custom/checks5/protocol_combined_report.php', 1).'?project_id='.$id.'&protocol_ids='.$protocol_ids);
+    header("Location: ".dol_buildpath('/custom/checks5/protocol_combined_report.php', 1).'?project_id='.$id.'&protocol_ids='.$order_string);
     exit;
 }
 
@@ -75,6 +78,50 @@ $title = $langs->trans("Project").' - '.$langs->trans("Protocols");
 $help_url = '';
 
 llxHeader('', $title, $help_url);
+
+// Add jQuery UI for sortable
+print '<script src="https://code.jquery.com/ui/1.12.1/jquery-ui.min.js"></script>';
+print '<link rel="stylesheet" href="https://code.jquery.com/ui/1.12.1/themes/base/jquery-ui.css">';
+print '<style>
+.sortable-row { cursor: move; }
+.sortable-row.ui-sortable-helper { background-color: #f0f0f0; opacity: 0.8; }
+.sortable-row:hover { background-color: #f5f5f5; }
+.drag-handle { cursor: move; color: #888; font-size: 18px; padding: 0 5px; }
+#selected-protocols-area { 
+    border: 2px dashed #ccc; 
+    padding: 15px; 
+    margin: 20px 0; 
+    background-color: #fafafa;
+    min-height: 100px;
+}
+#selected-protocols-area h3 {
+    margin-top: 0;
+    color: #333;
+}
+.selected-protocol-item {
+    background: white;
+    border: 1px solid #ddd;
+    padding: 10px;
+    margin: 5px 0;
+    cursor: move;
+    border-radius: 3px;
+}
+.selected-protocol-item:hover {
+    background-color: #f0f0f0;
+}
+.protocol-order-number {
+    display: inline-block;
+    background: #0066cc;
+    color: white;
+    width: 25px;
+    height: 25px;
+    line-height: 25px;
+    text-align: center;
+    border-radius: 50%;
+    margin-right: 10px;
+    font-weight: bold;
+}
+</style>';
 
 $head = project_prepare_head($object);
 
@@ -220,6 +267,103 @@ if ($num > 0) {
 print '</table>';
 print '</div>';
 print '</form>';
+
+// Selected protocols area for sorting
+print '<div id="selected-protocols-area" style="display:none;">';
+print '<h3><span class="fa fa-sort"></span> '.$langs->trans("SelectedProtocolsOrder").'</h3>';
+print '<p class="opacitymedium">'.$langs->trans("DragToReorder").'</p>';
+print '<div id="sortable-protocols"></div>';
+print '<input type="hidden" id="protocol-order-field" name="protocol_order" value="">';
+print '<div style="margin-top: 15px;">';
+print '<button type="button" id="generate-report-btn" class="button">';
+print '<span class="fa fa-file-pdf-o"></span> '.$langs->trans("GenerateCombinedReport");
+print '</button>';
+print '</div>';
+print '</div>';
+
+print '<script>
+$(document).ready(function() {
+    // Update selected protocols area when checkboxes change
+    function updateSelectedProtocols() {
+        var selected = [];
+        $(".checkformerge:checked").each(function() {
+            var row = $(this).closest("tr");
+            var id = $(this).val();
+            var ref = row.find("td:eq(1)").text().trim();
+            var template = row.find("td:eq(2)").text().trim();
+            var serial = row.find("td:eq(3)").text().trim();
+            
+            selected.push({
+                id: id,
+                ref: ref,
+                template: template,
+                serial: serial
+            });
+        });
+        
+        if (selected.length > 0) {
+            $("#selected-protocols-area").show();
+            $("#sortable-protocols").empty();
+            
+            selected.forEach(function(protocol, index) {
+                var item = $("<div>")
+                    .addClass("selected-protocol-item")
+                    .attr("data-id", protocol.id)
+                    .html(
+                        \'<span class="protocol-order-number">\' + (index + 1) + \'</span>\' +
+                        \'<span class="drag-handle">☰</span> \' +
+                        \'<strong>\' + protocol.ref + \'</strong> - \' + 
+                        protocol.template + 
+                        (protocol.serial ? \' (SN: \' + protocol.serial + \')\' : \'\')
+                    );
+                $("#sortable-protocols").append(item);
+            });
+            
+            // Make sortable
+            $("#sortable-protocols").sortable({
+                update: function(event, ui) {
+                    updateOrderNumbers();
+                    updateOrderField();
+                }
+            });
+            
+            updateOrderField();
+        } else {
+            $("#selected-protocols-area").hide();
+        }
+    }
+    
+    // Update order numbers after sorting
+    function updateOrderNumbers() {
+        $("#sortable-protocols .selected-protocol-item").each(function(index) {
+            $(this).find(".protocol-order-number").text(index + 1);
+        });
+    }
+    
+    // Update hidden field with current order
+    function updateOrderField() {
+        var order = [];
+        $("#sortable-protocols .selected-protocol-item").each(function() {
+            order.push($(this).data("id"));
+        });
+        $("#protocol-order-field").val(order.join(","));
+    }
+    
+    // Listen to checkbox changes
+    $(".checkformerge").on("change", updateSelectedProtocols);
+    
+    // Generate report button
+    $("#generate-report-btn").on("click", function() {
+        var order = $("#protocol-order-field").val();
+        if (order) {
+            window.location.href = "'.DOL_URL_ROOT.'/custom/checks5/protocol_combined_report.php?project_id='.$id.'&protocol_ids=" + order;
+        }
+    });
+    
+    // Initial update
+    updateSelectedProtocols();
+});
+</script>';
 
 // End of page
 llxFooter();

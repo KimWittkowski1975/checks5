@@ -1,0 +1,310 @@
+<?php
+/* Copyright (C) 2025 Kim Wittkowski <kim@wittkowski-it.de>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
+/**
+ * \file    protocol_combined_report.php
+ * \ingroup checks5
+ * \brief   Generate combined PDF report from multiple protocols
+ */
+
+// Load Dolibarr environment
+require '../../main.inc.php';
+require_once DOL_DOCUMENT_ROOT.'/core/lib/files.lib.php';
+require_once DOL_DOCUMENT_ROOT.'/core/lib/pdf.lib.php';
+require_once DOL_DOCUMENT_ROOT.'/core/lib/date.lib.php';
+require_once DOL_DOCUMENT_ROOT.'/projet/class/project.class.php';
+require_once './class/protocol.class.php';
+require_once './class/template.class.php';
+require_once './class/checkpoint.class.php';
+
+// Load translation files
+$langs->loadLangs(array("checks5@checks5", "projects"));
+
+// Get parameters
+$project_id = GETPOST('project_id', 'int');
+$protocol_ids_string = GETPOST('protocol_ids', 'alpha');
+
+// Security check
+$socid = 0;
+if ($user->socid > 0) $socid = $user->socid;
+$result = restrictedArea($user, 'projet', $project_id);
+
+// Validate parameters
+if (!$project_id || !$protocol_ids_string) {
+    accessforbidden('Missing required parameters');
+    exit;
+}
+
+// Parse protocol IDs
+$protocol_ids = array_map('intval', explode(',', $protocol_ids_string));
+if (empty($protocol_ids)) {
+    accessforbidden('No protocols selected');
+    exit;
+}
+
+// Load project
+$project = new Project($db);
+$result = $project->fetch($project_id);
+if ($result <= 0) {
+    dol_print_error($db, $project->error);
+    exit;
+}
+
+// Load all protocols in the specified order
+$protocols = array();
+foreach ($protocol_ids as $protocol_id) {
+    $protocol = new Checks5Protocol($db);
+    $result = $protocol->fetch($protocol_id);
+    if ($result > 0 && $protocol->fk_project == $project_id) {
+        // Load template
+        $template = new Checks5Template($db);
+        $template->fetch($protocol->fk_template);
+        $protocol->template = $template;
+        
+        // Load checkpoint answers
+        $sql = "SELECT ca.*, c.label, c.description, c.answer_type, c.sort_order";
+        $sql .= " FROM ".MAIN_DB_PREFIX."checks5_checkpoint_answer as ca";
+        $sql .= " LEFT JOIN ".MAIN_DB_PREFIX."checks5_checkpoint as c ON ca.fk_checkpoint = c.rowid";
+        $sql .= " WHERE ca.fk_protocol = ".((int) $protocol_id);
+        $sql .= " ORDER BY c.sort_order ASC";
+        
+        $resql = $db->query($sql);
+        if ($resql) {
+            $protocol->answers = array();
+            while ($obj = $db->fetch_object($resql)) {
+                $protocol->answers[] = $obj;
+            }
+        }
+        
+        $protocols[] = $protocol;
+    }
+}
+
+if (empty($protocols)) {
+    accessforbidden('No valid protocols found');
+    exit;
+}
+
+// Generate PDF
+require_once DOL_DOCUMENT_ROOT.'/includes/tecnickcom/tcpdf/tcpdf.php';
+
+// Create new PDF document
+$pdf = new TCPDF('P', 'mm', 'A4', true, 'UTF-8', false);
+
+// Set document information
+$pdf->SetCreator('Dolibarr Checks5 Module');
+$pdf->SetAuthor($user->getFullName($langs));
+$pdf->SetTitle($langs->trans('CombinedProtocolReport').' - '.$project->ref);
+$pdf->SetSubject($langs->trans('CombinedProtocolReport'));
+
+// Remove default header/footer
+$pdf->setPrintHeader(false);
+$pdf->setPrintFooter(false);
+
+// Set margins
+$pdf->SetMargins(15, 15, 15);
+$pdf->SetAutoPageBreak(TRUE, 15);
+
+// Set font
+$pdf->SetFont('helvetica', '', 10);
+
+// Add first page
+$pdf->AddPage();
+
+// Title page
+$pdf->SetFont('helvetica', 'B', 20);
+$pdf->Cell(0, 10, $langs->trans('CombinedProtocolReport'), 0, 1, 'C');
+$pdf->Ln(5);
+
+$pdf->SetFont('helvetica', '', 12);
+$pdf->Cell(0, 8, $langs->trans('Project').': '.$project->ref.' - '.$project->title, 0, 1, 'C');
+$pdf->Ln(3);
+
+$pdf->SetFont('helvetica', '', 10);
+$pdf->Cell(0, 6, $langs->trans('Date').': '.dol_print_date(dol_now(), 'daytext'), 0, 1, 'C');
+$pdf->Cell(0, 6, $langs->trans('GeneratedBy').': '.$user->getFullName($langs), 0, 1, 'C');
+$pdf->Cell(0, 6, $langs->trans('NumberOfProtocols').': '.count($protocols), 0, 1, 'C');
+
+$pdf->Ln(10);
+
+// Table of contents
+$pdf->SetFont('helvetica', 'B', 14);
+$pdf->Cell(0, 8, $langs->trans('TableOfContents'), 0, 1);
+$pdf->Ln(2);
+
+$pdf->SetFont('helvetica', '', 10);
+foreach ($protocols as $index => $protocol) {
+    $pdf->Cell(10, 6, ($index + 1).'.', 0, 0);
+    $pdf->Cell(0, 6, $protocol->ref.' - '.$protocol->template->label, 0, 1);
+}
+
+// Process each protocol
+foreach ($protocols as $index => $protocol) {
+    // Add new page for each protocol
+    $pdf->AddPage();
+    
+    // Protocol header
+    $pdf->SetFont('helvetica', 'B', 16);
+    $pdf->Cell(0, 10, ($index + 1).'. '.$protocol->ref, 0, 1);
+    $pdf->Ln(2);
+    
+    // Protocol info
+    $pdf->SetFont('helvetica', 'B', 11);
+    $pdf->Cell(50, 6, $langs->trans('Template').': ', 0, 0);
+    $pdf->SetFont('helvetica', '', 11);
+    $pdf->Cell(0, 6, $protocol->template->label, 0, 1);
+    
+    if ($protocol->serial_number) {
+        $pdf->SetFont('helvetica', 'B', 11);
+        $pdf->Cell(50, 6, $langs->trans('SerialNumber').': ', 0, 0);
+        $pdf->SetFont('helvetica', '', 11);
+        $pdf->Cell(0, 6, $protocol->serial_number, 0, 1);
+    }
+    
+    $pdf->SetFont('helvetica', 'B', 11);
+    $pdf->Cell(50, 6, $langs->trans('Date').': ', 0, 0);
+    $pdf->SetFont('helvetica', '', 11);
+    $pdf->Cell(0, 6, dol_print_date($protocol->date_creation, 'day'), 0, 1);
+    
+    // Status
+    $status_labels = array(
+        0 => $langs->trans('Draft'),
+        1 => $langs->trans('Validated'),
+        2 => $langs->trans('Locked')
+    );
+    $status_label = isset($status_labels[$protocol->status]) ? $status_labels[$protocol->status] : $protocol->status;
+    
+    $pdf->SetFont('helvetica', 'B', 11);
+    $pdf->Cell(50, 6, $langs->trans('Status').': ', 0, 0);
+    $pdf->SetFont('helvetica', '', 11);
+    $pdf->Cell(0, 6, $status_label, 0, 1);
+    
+    $pdf->Ln(5);
+    
+    // Checkpoints table
+    if (!empty($protocol->answers)) {
+        $pdf->SetFont('helvetica', 'B', 10);
+        $pdf->SetFillColor(230, 230, 230);
+        
+        // Table header
+        $pdf->Cell(90, 7, $langs->trans('Checkpoint'), 1, 0, 'L', true);
+        $pdf->Cell(50, 7, $langs->trans('Answer'), 1, 0, 'C', true);
+        $pdf->Cell(40, 7, $langs->trans('Remarks'), 1, 1, 'C', true);
+        
+        $pdf->SetFont('helvetica', '', 9);
+        $pdf->SetFillColor(255, 255, 255);
+        
+        foreach ($protocol->answers as $answer) {
+            $checkpoint_text = $answer->label;
+            if ($answer->description) {
+                $checkpoint_text .= "\n".$answer->description;
+            }
+            
+            // Format answer based on type
+            $answer_text = '';
+            switch ($answer->answer_type) {
+                case 'boolean':
+                    $answer_text = $answer->answer_value == '1' ? $langs->trans('Yes') : 
+                                  ($answer->answer_value == '0' ? $langs->trans('No') : $langs->trans('NA'));
+                    break;
+                case 'text':
+                case 'select':
+                    $answer_text = $answer->answer_value;
+                    break;
+                case 'number':
+                    $answer_text = $answer->answer_value;
+                    break;
+                case 'date':
+                    if ($answer->answer_value) {
+                        $answer_text = dol_print_date($db->jdate($answer->answer_value), 'day');
+                    }
+                    break;
+                default:
+                    $answer_text = $answer->answer_value;
+            }
+            
+            // Calculate row height based on content
+            $checkpoint_height = max($pdf->getStringHeight(90, $checkpoint_text), 7);
+            $answer_height = max($pdf->getStringHeight(50, $answer_text), 7);
+            $remarks_height = max($pdf->getStringHeight(40, $answer->remarks ?: ''), 7);
+            $row_height = max($checkpoint_height, $answer_height, $remarks_height);
+            
+            // Draw cells
+            $y = $pdf->GetY();
+            $pdf->MultiCell(90, $row_height, $checkpoint_text, 1, 'L', false, 0);
+            $pdf->MultiCell(50, $row_height, $answer_text, 1, 'C', false, 0);
+            $pdf->MultiCell(40, $row_height, $answer->remarks ?: '', 1, 'L', false, 1);
+        }
+    }
+    
+    $pdf->Ln(10);
+    
+    // Signature section
+    if ($protocol->signature_name) {
+        $pdf->SetFont('helvetica', 'B', 11);
+        $pdf->Cell(0, 6, $langs->trans('Signature'), 0, 1);
+        $pdf->Ln(2);
+        
+        $pdf->SetFont('helvetica', '', 10);
+        $pdf->Cell(50, 6, $langs->trans('SignedBy').': ', 0, 0);
+        $pdf->Cell(0, 6, $protocol->signature_name, 0, 1);
+        
+        if ($protocol->signature_date) {
+            $pdf->Cell(50, 6, $langs->trans('SignatureDate').': ', 0, 0);
+            $pdf->Cell(0, 6, dol_print_date($db->jdate($protocol->signature_date), 'dayhour'), 0, 1);
+        }
+        
+        // Signature image if available
+        if ($protocol->signature_data) {
+            $pdf->Ln(3);
+            // Decode base64 signature
+            $signature_img = base64_decode(preg_replace('#^data:image/\w+;base64,#i', '', $protocol->signature_data));
+            $signature_file = tempnam(sys_get_temp_dir(), 'sig');
+            file_put_contents($signature_file, $signature_img);
+            
+            $pdf->Image($signature_file, $pdf->GetX(), $pdf->GetY(), 60, 0, '', '', '', false, 300, '', false, false, 1);
+            unlink($signature_file);
+        }
+    }
+    
+    $pdf->Ln(10);
+    
+    // Page footer with protocol number
+    $pdf->SetY(-15);
+    $pdf->SetFont('helvetica', 'I', 8);
+    $pdf->Cell(0, 5, $langs->trans('Protocol').' '.($index + 1).' / '.count($protocols).' - '.$protocol->ref, 0, 0, 'C');
+}
+
+// Summary page
+$pdf->AddPage();
+$pdf->SetFont('helvetica', 'B', 16);
+$pdf->Cell(0, 10, $langs->trans('Summary'), 0, 1);
+$pdf->Ln(5);
+
+$pdf->SetFont('helvetica', '', 10);
+$pdf->Cell(0, 6, $langs->trans('TotalProtocols').': '.count($protocols), 0, 1);
+$pdf->Ln(3);
+
+$pdf->SetFont('helvetica', 'B', 10);
+$pdf->Cell(0, 6, $langs->trans('ProtocolList').':', 0, 1);
+$pdf->SetFont('helvetica', '', 10);
+
+foreach ($protocols as $index => $protocol) {
+    $pdf->Cell(10, 6, ($index + 1).'.', 0, 0);
+    $pdf->Cell(40, 6, $protocol->ref, 0, 0);
+    $pdf->Cell(80, 6, $protocol->template->label, 0, 0);
+    $status_labels = array(0 => 'Draft', 1 => 'Validated', 2 => 'Locked');
+    $pdf->Cell(0, 6, $status_labels[$protocol->status], 0, 1);
+}
+
+// Output PDF
+$filename = 'Combined_Report_'.$project->ref.'_'.dol_print_date(dol_now(), '%Y%m%d').'.pdf';
+$pdf->Output($filename, 'I'); // I = inline display
+
+exit;
