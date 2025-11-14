@@ -1,5 +1,21 @@
 # Checks5 Module - Changelog
 
+## Version 1.0.1 (14.11.2025)
+
+### 🐛 Bugfixes
+- **template_list.php**: Korrektur falscher Tabellennamen (`llx_checks5_template_product` → `llx_checks5_template_project`)
+- **template_list.php**: SQL JOINs korrigiert (`llx_product` → `llx_projet`)
+- **protocol_list.php**: Class "Product" → "Project" korrigiert (Error 500 behoben)
+- **protocol_list.php**: Produkt-Selektor durch Projekt-Selektor ersetzt
+- **checkpoint_card.php**: Redirect nach Speichern hinzugefügt (leere Seite behoben)
+- **checkpoint_card.php**: Besseres User-Feedback mit setEventMessages
+
+### 🔧 Technische Änderungen
+- Alle verbleibenden Product-Referenzen durch Project-Referenzen ersetzt
+- SQL-Queries vollständig auf Projekt-Tabellen umgestellt
+- Formulare nutzen jetzt `select_projects()` statt `select_produits()`
+- Pre-commit Git-Hook validiert PHP-Syntax automatisch
+
 ## Version 1.0.0 (14.11.2025)
 
 ### Initiale Version
@@ -50,3 +66,4 @@ Basierend auf Checks3 Module (v1.2.1) mit Anpassung für Projekt-Verknüpfung.
 
 ### 📄 Lizenz
 GNU General Public License v3.0 or later
+

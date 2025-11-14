@@ -53,7 +53,7 @@ class modChecks5 extends DolibarrModules
         $this->description = "Check Protocol Module for Projects";
 
         // Possible values for version are: 'development', 'experimental', 'dolibarr', 'dolibarr_deprecated' or a version string like 'x.y.z'
-        $this->version = '1.0.0';
+        $this->version = '1.0.1';
         
         // Key used in llx_const table to save module status enabled/disabled
         $this->const_name = 'MAIN_MODULE_'.strtoupper($this->name);
