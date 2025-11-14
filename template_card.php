@@ -730,17 +730,6 @@ if ($object->id > 0 && (empty($action) || ($action != 'edit' && $action != 'crea
     print nl2br($object->description);
     print '</td></tr>';
 
-    // Product (Single product display)
-    if ($object->fk_project > 0) {
-        print '<tr><td>'.$langs->trans("Product").'</td><td>';
-        $product = new Product($db);
-        $result = $product->fetch($object->fk_project);
-        if ($result > 0) {
-            print $product->getNomUrl(1);
-        }
-        print '</td></tr>';
-    }
-
     // Checkpoints
     print '<tr><td class="tdtop">'.$langs->trans("Checkpoints").'</td><td>';
     
@@ -853,11 +842,6 @@ if ($object->id > 0 && (empty($action) || ($action != 'edit' && $action != 'crea
     // Delete
     if ($user->rights->checks5->write) {
         print '<a class="butActionDelete" href="'.$_SERVER["PHP_SELF"].'?id='.$object->id.'&action=delete&token='.newToken().'">'.$langs->trans('Delete').'</a>'."\n";
-    }
-
-    // Add button to open multi-product assignment page
-    if (!empty($id)) {
-        print '<a href="template_product_selection.php?templateId=' . $id . '" class="button">Produkte auswählen</a>';
     }
 
     print '</div>'."\n";
