@@ -67,18 +67,22 @@ foreach ($protocol_ids as $protocol_id) {
         $template->fetch($protocol->fk_template);
         $protocol->template = $template;
         
-        // Load checkpoint answers
-        $sql = "SELECT ca.*, c.label, c.description, c.answer_type, c.sort_order";
-        $sql .= " FROM ".MAIN_DB_PREFIX."checks5_checkpoint_answer as ca";
-        $sql .= " LEFT JOIN ".MAIN_DB_PREFIX."checks5_checkpoint as c ON ca.fk_checkpoint = c.rowid";
-        $sql .= " WHERE ca.fk_protocol = ".((int) $protocol_id);
-        $sql .= " ORDER BY c.sort_order ASC";
+        // Load checkpoints with answers from template
+        $sql = "SELECT tc.fk_checkpoint, tc.position, c.label, c.description, c.answer_type,";
+        $sql .= " c.allow_multiple_selection, c.allow_file_upload, c.is_stopper, c.field_type,";
+        $sql .= " pa.answer_value, pa.rowid as answer_id, cat.label as category_label";
+        $sql .= " FROM ".MAIN_DB_PREFIX."checks5_template_checkpoint as tc";
+        $sql .= " LEFT JOIN ".MAIN_DB_PREFIX."checks5_checkpoint as c ON c.rowid = tc.fk_checkpoint";
+        $sql .= " LEFT JOIN ".MAIN_DB_PREFIX."checks5_category as cat ON cat.rowid = c.fk_category";
+        $sql .= " LEFT JOIN ".MAIN_DB_PREFIX."checks5_protocol_answer as pa ON pa.fk_checkpoint = tc.fk_checkpoint AND pa.fk_protocol = ".((int) $protocol_id);
+        $sql .= " WHERE tc.fk_template = ".((int) $protocol->fk_template);
+        $sql .= " ORDER BY tc.position, c.label";
         
         $resql = $db->query($sql);
         if ($resql) {
-            $protocol->answers = array();
+            $protocol->checkpoint_details = array();
             while ($obj = $db->fetch_object($resql)) {
-                $protocol->answers[] = $obj;
+                $protocol->checkpoint_details[] = $obj;
             }
         }
         
@@ -188,59 +192,100 @@ foreach ($protocols as $index => $protocol) {
     $pdf->Ln(5);
     
     // Checkpoints table
-    if (!empty($protocol->answers)) {
+    if (!empty($protocol->checkpoint_details)) {
         $pdf->SetFont('helvetica', 'B', 10);
         $pdf->SetFillColor(230, 230, 230);
         
         // Table header
-        $pdf->Cell(90, 7, $langs->trans('Checkpoint'), 1, 0, 'L', true);
+        $pdf->Cell(10, 7, '#', 1, 0, 'C', true);
+        $pdf->Cell(80, 7, $langs->trans('Checkpoint'), 1, 0, 'L', true);
         $pdf->Cell(50, 7, $langs->trans('Answer'), 1, 0, 'C', true);
-        $pdf->Cell(40, 7, $langs->trans('Remarks'), 1, 1, 'C', true);
+        $pdf->Cell(40, 7, $langs->trans('Category'), 1, 1, 'C', true);
         
         $pdf->SetFont('helvetica', '', 9);
         $pdf->SetFillColor(255, 255, 255);
         
-        foreach ($protocol->answers as $answer) {
-            $checkpoint_text = $answer->label;
-            if ($answer->description) {
-                $checkpoint_text .= "\n".$answer->description;
+        foreach ($protocol->checkpoint_details as $checkpoint) {
+            // Mark stoppers with special formatting
+            if ($checkpoint->is_stopper) {
+                $pdf->SetFillColor(255, 240, 240); // Light red background
+            } else {
+                $pdf->SetFillColor(255, 255, 255); // White background
             }
             
-            // Format answer based on type
+            $checkpoint_text = $checkpoint->label;
+            if ($checkpoint->is_stopper) {
+                $checkpoint_text = '⚠️ ' . $checkpoint_text;
+            }
+            if ($checkpoint->description) {
+                $checkpoint_text .= "\n".substr($checkpoint->description, 0, 100);
+            }
+            
+            // Format answer based on type and field_type
             $answer_text = '';
-            switch ($answer->answer_type) {
-                case 'boolean':
-                    $answer_text = $answer->answer_value == '1' ? $langs->trans('Yes') : 
-                                  ($answer->answer_value == '0' ? $langs->trans('No') : $langs->trans('NA'));
-                    break;
-                case 'text':
-                case 'select':
-                    $answer_text = $answer->answer_value;
-                    break;
-                case 'number':
-                    $answer_text = $answer->answer_value;
-                    break;
-                case 'date':
-                    if ($answer->answer_value) {
-                        $answer_text = dol_print_date($db->jdate($answer->answer_value), 'day');
+            if (!empty($checkpoint->answer_value)) {
+                // Handle large textarea
+                if ($checkpoint->field_type == 'textarea') {
+                    $answer_text = substr($checkpoint->answer_value, 0, 200);
+                    if (strlen($checkpoint->answer_value) > 200) {
+                        $answer_text .= '...';
                     }
-                    break;
-                default:
-                    $answer_text = $answer->answer_value;
+                }
+                // Handle multi-select
+                elseif ($checkpoint->allow_multiple_selection) {
+                    $answer_text = str_replace(',', ', ', $checkpoint->answer_value);
+                }
+                // Standard answer types
+                else {
+                    switch ($checkpoint->answer_type) {
+                        case 'boolean':
+                            if ($checkpoint->answer_value == 'yes') {
+                                $answer_text = $langs->trans('Yes');
+                            } elseif ($checkpoint->answer_value == 'no') {
+                                $answer_text = $langs->trans('No');
+                            } else {
+                                $answer_text = $checkpoint->answer_value;
+                            }
+                            break;
+                        case 'text':
+                        case 'select':
+                        case 'number':
+                            $answer_text = $checkpoint->answer_value;
+                            break;
+                        case 'date':
+                            if ($checkpoint->answer_value) {
+                                $timestamp = strtotime($checkpoint->answer_value);
+                                if ($timestamp) {
+                                    $answer_text = dol_print_date($timestamp, 'day');
+                                } else {
+                                    $answer_text = $checkpoint->answer_value;
+                                }
+                            }
+                            break;
+                        default:
+                            $answer_text = $checkpoint->answer_value;
+                    }
+                }
+            } else {
+                $answer_text = $langs->trans('NA');
             }
             
             // Calculate row height based on content
-            $checkpoint_height = max($pdf->getStringHeight(90, $checkpoint_text), 7);
+            $checkpoint_height = max($pdf->getStringHeight(80, $checkpoint_text), 7);
             $answer_height = max($pdf->getStringHeight(50, $answer_text), 7);
-            $remarks_height = max($pdf->getStringHeight(40, $answer->remarks ?: ''), 7);
-            $row_height = max($checkpoint_height, $answer_height, $remarks_height);
+            $category_height = max($pdf->getStringHeight(40, $checkpoint->category_label ?: ''), 7);
+            $row_height = max($checkpoint_height, $answer_height, $category_height);
             
             // Draw cells
             $y = $pdf->GetY();
-            $pdf->MultiCell(90, $row_height, $checkpoint_text, 1, 'L', false, 0);
-            $pdf->MultiCell(50, $row_height, $answer_text, 1, 'C', false, 0);
-            $pdf->MultiCell(40, $row_height, $answer->remarks ?: '', 1, 'L', false, 1);
+            $pdf->Cell(10, $row_height, $checkpoint->position, 1, 0, 'C', true);
+            $pdf->MultiCell(80, $row_height, $checkpoint_text, 1, 'L', true, 0);
+            $pdf->MultiCell(50, $row_height, $answer_text, 1, 'C', true, 0);
+            $pdf->MultiCell(40, $row_height, $checkpoint->category_label ?: '', 1, 'L', true, 1);
         }
+    } else {
+        $pdf->SetFont('helvetica', 'I', 10);
+        $pdf->Cell(0, 7, $langs->trans('NoCheckpointsInTemplate'), 0, 1, 'C');
     }
     
     $pdf->Ln(10);
@@ -257,7 +302,9 @@ foreach ($protocols as $index => $protocol) {
         
         if ($protocol->signature_date) {
             $pdf->Cell(50, 6, $langs->trans('SignatureDate').': ', 0, 0);
-            $pdf->Cell(0, 6, dol_print_date($db->jdate($protocol->signature_date), 'dayhour'), 0, 1);
+            // Convert timestamp to readable date
+            $signature_timestamp = is_numeric($protocol->signature_date) ? $protocol->signature_date : strtotime($protocol->signature_date);
+            $pdf->Cell(0, 6, dol_print_date($signature_timestamp, 'dayhour'), 0, 1);
         }
         
         // Signature image if available

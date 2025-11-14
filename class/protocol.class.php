@@ -316,7 +316,7 @@ class Checks5Protocol extends CommonObject
         if (empty($id)) return -1;
 
         $sql = "SELECT rowid, ref, fk_template, fk_template_version, fk_project, serial_number, status, note_private, note_public";
-        $sql .= ", signature_name, signature_data, signature_date, signature_ip";
+        $sql .= ", signature_name, signature_data, signature_date, signature_ip, date_creation, tms";
         $sql .= " FROM " . MAIN_DB_PREFIX . "checks5_protocol";
         $sql .= " WHERE rowid = " . ((int) $id);
 
@@ -338,6 +338,8 @@ class Checks5Protocol extends CommonObject
                 $this->signature_data = $obj->signature_data;
                 $this->signature_date = $obj->signature_date;
                 $this->signature_ip = $obj->signature_ip;
+                $this->date_creation = $this->db->jdate($obj->date_creation);
+                $this->tms = $this->db->jdate($obj->tms);
 
                 // Load answers
                 $sql = "SELECT pa.fk_checkpoint, pa.answer_value as answer";
