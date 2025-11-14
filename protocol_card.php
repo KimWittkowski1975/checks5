@@ -108,6 +108,13 @@ if (empty($reshook)) {
                 $error++;
                 $action = 'create';
             }
+            
+            // Validation - check if we have a valid project
+            if (empty($object->fk_project) || $object->fk_project <= 0) {
+                setEventMessages("Please select a project", null, 'errors');
+                $error++;
+                $action = 'create';
+            }
 
             if (!$error) {
                 // Get template version
@@ -265,10 +272,9 @@ if ($action == 'create') {
     }
     print '</td></tr>';
 
-    // Project (optional - for reference only)
-    print '<tr><td>'.$langs->trans("Project").'</td><td>';
-    print $form->select_projects('', 'fk_project', '', 0, 0, 1, 0, 0, 0, 0, '', 1, 0, 'maxwidth500 widthcentpercentminusx');
-    print '<br><em>Optional: Link this protocol to a project for organizational purposes.</em>';
+    // Project (required)
+    print '<tr><td class="fieldrequired">'.$langs->trans("Project").'</td><td>';
+    print $form->select_projects(GETPOST('fk_project', 'int'), 'fk_project', '', 0, 0, 1, 0, 0, 0, 0, '', 1, 0, 'maxwidth500 widthcentpercentminusx');
     print '</td></tr>';
 
     // Serial Number
