@@ -295,9 +295,11 @@ if ($num > 0) {
                 print img_edit();
                 print '</a>';
                 print ' ';
-                print '<a class="paddingleft" href="'.DOL_URL_ROOT.'/custom/checks5/protocol_card.php?id='.$obj->rowid.'&action=delete&token='.newToken().'">';
-                print img_delete();
-                print '</a>';
+                if ($user->rights->checks5->delete) {
+                    print '<a class="paddingleft" href="'.DOL_URL_ROOT.'/custom/checks5/protocol_card.php?id='.$obj->rowid.'&action=delete&token='.newToken().'">';
+                    print img_delete();
+                    print '</a>';
+                }
             } else {
                 // Show locked icon for non-draft protocols
                 print '<span class="opacitymedium" title="Protocol is locked and cannot be edited">';

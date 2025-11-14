@@ -93,6 +93,25 @@ if (empty($reshook)) {
         exit;
     }
 
+    // Delete action
+    if ($action == 'confirm_delete' && $confirm == 'yes' && !empty($user->rights->checks5->delete)) {
+        // Check if protocol can be deleted (only draft status)
+        if ($object->status != 0) {
+            setEventMessages("Cannot delete a validated or locked protocol", null, 'errors');
+            $error++;
+        } else {
+            $result = $object->delete($user);
+            if ($result > 0) {
+                setEventMessages($langs->trans("RecordDeleted"), null, 'mesgs');
+                header("Location: ".dol_buildpath('/custom/checks5/protocol_list.php', 1));
+                exit;
+            } else {
+                setEventMessages($object->error, $object->errors, 'errors');
+                $error++;
+            }
+        }
+    }
+
     // Actions when creating
     if ($action == 'add' && !empty($user->rights->checks5->write)) {
         if (!$error) {
@@ -319,6 +338,17 @@ if ($action == 'create') {
         $head[0][2] = 'protocol';
         
         print dol_get_fiche_head($head, 'protocol', $langs->trans('Protocol'), -1, 'checks5@checks5');
+
+        // Confirmation dialogs
+        $formconfirm = '';
+        
+        // Confirmation to delete
+        if ($action == 'delete') {
+            $formconfirm = $form->formconfirm($_SERVER["PHP_SELF"].'?id='.$object->id, $langs->trans('Delete'), $langs->trans('ConfirmDeleteProtocol'), 'confirm_delete', '', 0, 1);
+        }
+        
+        // Print form confirm
+        print $formconfirm;
         
         // Protocol header info
         print '<table class="border centpercent tableforfield">';
@@ -371,6 +401,11 @@ if ($action == 'create') {
         // Print PDF button
         if ($object->id > 0) {
             print '<a class="butAction" href="protocol_print.php?id='.$object->id.'" target="_blank">'.$langs->trans('PrintPDF').'</a>';
+        }
+        
+        // Delete button (only for draft protocols)
+        if ($user->rights->checks5->delete && $object->status == 0) {
+            print '<a class="butActionDelete" href="'.$_SERVER["PHP_SELF"].'?id='.$object->id.'&action=delete&token='.newToken().'">'.$langs->trans('Delete').'</a>';
         }
         
         print '</div>';
