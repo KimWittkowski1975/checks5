@@ -73,7 +73,6 @@ class modChecks5 extends DolibarrModules
             'theme' => 0,
             'css' => array(),
             'js' => array(),
-            'hooks' => array('projectcard'),
             'dir' => array(),
             'workflow' => array()
         );
@@ -101,6 +100,9 @@ class modChecks5 extends DolibarrModules
 
         // Array to add new pages in new tabs
         $this->tabs = array();
+        $this->tabs[] = array(
+            'data' => 'project:+protokolle:Protokolle:checks5@checks5:$user->hasRight(\'projet\', \'lire\'):/custom/checks5/project_protocols.php?id=__ID__'
+        );
 
         // Dictionaries
         $this->dictionaries = array();
