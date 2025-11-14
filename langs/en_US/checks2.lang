@@ -160,3 +160,7 @@ OnSell=For Sale
 NotOnSell=Not For Sale
 OnBuy=For Purchase
 NotOnBuy=Not For Purchase
+
+GenerateCombinedReport=Generate Combined Report
+NoProtocolsForThisProject=No protocols found for this project
+NewProtocol=New Protocol
