@@ -20,6 +20,7 @@ require '../../main.inc.php';
 require_once DOL_DOCUMENT_ROOT.'/core/lib/functions2.lib.php';
 require_once DOL_DOCUMENT_ROOT.'/core/class/html.form.class.php';
 require_once DOL_DOCUMENT_ROOT.'/core/class/html.formfile.class.php';
+require_once DOL_DOCUMENT_ROOT.'/projet/class/project.class.php';
 require_once './class/protocol.class.php';
 require_once './class/template.class.php';
 require_once './class/checkpoint.class.php';
@@ -42,7 +43,7 @@ $object = new Checks5Protocol($db);
 $template = new Checks5Template($db);
 $category = new Checks5Category($db);
 $checkpoint = new Checks5Checkpoint($db);
-$product = new Product($db);
+$project = new Project($db);
 $extrafields = new ExtraFields($db);
 $form = new Form($db);
 $formfile = new FormFile($db);
@@ -100,7 +101,7 @@ if (empty($reshook)) {
             $object->serial_number = GETPOST('serial_number', 'alpha');
             $object->status = 0; // Draft
 
-            // Auto-select template based on product
+            // Auto-select template based on project
             if ($object->fk_project > 0) {
                 $sql = "SELECT rowid FROM ".MAIN_DB_PREFIX."checks5_template WHERE fk_project = ".$object->fk_project." AND active = 1 LIMIT 1";
                 $resql = $db->query($sql);
@@ -108,17 +109,17 @@ if (empty($reshook)) {
                     $obj = $db->fetch_object($resql);
                     $object->fk_template = $obj->rowid;
                 } else {
-                    setEventMessages("No active template found for selected product", null, 'errors');
+                    setEventMessages("No active template found for selected project", null, 'errors');
                     $error++;
                 }
             } else {
-                setEventMessages("Please select a product", null, 'errors');
+                setEventMessages("Please select a project", null, 'errors');
                 $error++;
             }
 
             // Validation - check if we have a valid template
             if (!$error && (empty($object->fk_template) || $object->fk_template == -1)) {
-                setEventMessages("No template could be determined for the selected product", null, 'errors');
+                setEventMessages("No template could be determined for the selected project", null, 'errors');
                 $error++;
             }
 
@@ -253,46 +254,46 @@ if ($action == 'create') {
 
     print '<table class="border centpercent tableforfieldcreate">'."\n";
 
-    // Product (only show products that have templates)
-    print '<tr><td class="fieldrequired">'.$langs->trans("Product").'</td><td>';
+    // Project (only show projects that have templates)
+    print '<tr><td class="fieldrequired">'.$langs->trans("Project").'</td><td>';
     
-    // Get products that have templates
-    $sql = "SELECT DISTINCT p.rowid, p.ref, p.label, t.rowid as template_id, t.ref as template_ref, t.label as template_label, t.version";
-    $sql .= " FROM ".MAIN_DB_PREFIX."product p";
+    // Get projects that have templates
+    $sql = "SELECT DISTINCT p.rowid, p.ref, p.title as label, t.rowid as template_id, t.ref as template_ref, t.label as template_label, t.version";
+    $sql .= " FROM ".MAIN_DB_PREFIX."projet p";
     $sql .= " INNER JOIN ".MAIN_DB_PREFIX."checks5_template t ON t.fk_project = p.rowid";
     $sql .= " WHERE t.active = 1";
     $sql .= " ORDER BY p.ref";
     
     $resql = $db->query($sql);
-    $product_options = array();
-    $product_templates = array(); // Map product_id -> template_id
+    $project_options = array();
+    $project_templates = array(); // Map project_id -> template_id
     
     if ($resql) {
         while ($obj = $db->fetch_object($resql)) {
-            $product_options[$obj->rowid] = $obj->ref . ' - ' . $obj->label . ' (Template: ' . $obj->template_ref . ')';
-            $product_templates[$obj->rowid] = $obj->template_id;
+            $project_options[$obj->rowid] = $obj->ref . ' - ' . $obj->label . ' (Template: ' . $obj->template_ref . ')';
+            $project_templates[$obj->rowid] = $obj->template_id;
         }
     }
     
-    if (count($product_options) > 0) {
-        print $form->selectarray('fk_project', $product_options, GETPOST('fk_project', 'int'), 1);
-        print '<br><em>Only products with available templates are shown.</em>';
+    if (count($project_options) > 0) {
+        print $form->selectarray('fk_project', $project_options, GETPOST('fk_project', 'int'), 1);
+        print '<br><em>Only projects with available templates are shown.</em>';
     } else {
-        print '<em>No products with templates found. Please create templates first.</em>';
+        print '<em>No projects with templates found. Please create templates first.</em>';
     }
     print '</td></tr>';
 
-    // Template (hidden - auto-selected based on product)
+    // Template (hidden - auto-selected based on project)
     print '<input type="hidden" name="fk_template" id="fk_template" value="">';
     
     // Show selected template info
-    $selected_product = GETPOST('fk_project', 'int');
-    if ($selected_product > 0 && isset($product_templates[$selected_product])) {
+    $selected_project = GETPOST('fk_project', 'int');
+    if ($selected_project > 0 && isset($project_templates[$selected_project])) {
         print '<tr><td>'.$langs->trans("Template").'</td><td>';
         $template_obj = new Checks5Template($db);
-        if ($template_obj->fetch($product_templates[$selected_product]) > 0) {
+        if ($template_obj->fetch($project_templates[$selected_project]) > 0) {
             print $template_obj->ref . ' - ' . $template_obj->label . ' (v' . $template_obj->version . ')';
-            print '<script>document.getElementById("fk_template").value = "' . $product_templates[$selected_product] . '";</script>';
+            print '<script>document.getElementById("fk_template").value = "' . $project_templates[$selected_project] . '";</script>';
         }
         print '</td></tr>';
     }
