@@ -40,7 +40,7 @@ if (!$user->rights->checks5->read) {
 // Initialize objects
 $object = new Checks5Protocol($db);
 $template = new Checks5Template($db);
-$product = new Product($db);
+$project = new Project($db);
 
 // Load Protocol
 if ($id > 0) {
@@ -55,9 +55,9 @@ if ($id > 0) {
     if ($object->fk_template > 0) {
         $template->fetch($object->fk_template);
         
-        // Load product from template
-        if ($template->fk_project > 0) {
-            $product->fetch($template->fk_project);
+        // Load project
+        if ($object->fk_project > 0) {
+            $project->fetch($object->fk_project);
         }
     }
 } else {
