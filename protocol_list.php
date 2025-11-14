@@ -182,7 +182,16 @@ print '</td>';
 
 // Project
 print '<td class="liste_titre">';
-print $form->select_projects(0, $search_project, 'search_project', 0, 0, 1, 0, 0, 0, 0, '', 0, 0, 'maxwidth300');
+// Get projects for dropdown
+$projects_array = array();
+$sql_proj = "SELECT rowid, ref, title FROM ".MAIN_DB_PREFIX."projet WHERE entity IN (".getEntity('project').") ORDER BY ref";
+$resql_proj = $db->query($sql_proj);
+if ($resql_proj) {
+    while ($obj_proj = $db->fetch_object($resql_proj)) {
+        $projects_array[$obj_proj->rowid] = $obj_proj->ref . ' - ' . $obj_proj->title;
+    }
+}
+print $form->selectarray('search_project', $projects_array, $search_project, 1);
 print '</td>';
 
 // Serial Number
