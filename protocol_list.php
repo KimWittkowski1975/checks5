@@ -181,7 +181,7 @@ print $form->selectarray('search_template', $templates_array, $search_template, 
 print '</td>';
 
 // Project
-print '<td class="liste_titre"';
+print '<td class="liste_titre">';
 print $form->select_projects(0, $search_project, 'search_project', 0, 0, 1, 0, 0, 0, 0, '', 0, 0, 'maxwidth300');
 print '</td>';
 
