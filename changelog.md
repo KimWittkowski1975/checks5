@@ -1,5 +1,32 @@
 # Checks5 Module - Changelog
 
+## Version 1.0.3 (14.11.2025)
+
+### ✨ Neue Features
+- **Projekt-Tab "Protokolle"**: In jedem Projekt gibt es jetzt einen eigenen Tab, der alle Protokolle zum Projekt zeigt
+- **Abschlussbericht-Generator**: Mehrere Protokolle können zu einem kombinierten PDF-Bericht zusammengefasst werden
+- **Drag & Drop Sortierung**: Ausgewählte Protokolle können per Drag & Drop in die gewünschte Reihenfolge gebracht werden
+- **Kombinierter PDF-Report**: Alle ausgewählten Protokolle werden in einem Dokument mit:
+  - Titelseite mit Projekt-Informationen
+  - Inhaltsverzeichnis
+  - Alle Protokolle in der gewählten Reihenfolge
+  - Zusammenfassung am Ende
+
+### 🔧 Technische Änderungen
+- **modChecks5.class.php**: `$this->tabs` Array für Projekt-Tab-Integration hinzugefügt
+- **project_protocols.php**: jQuery UI Sortable für Drag & Drop Sortierung
+- **protocol_combined_report.php**: Neue Datei für kombinierte PDF-Generierung mit TCPDF
+- **Übersetzungen**: Neue Sprachkeys für Combined Report Features
+
+### 📋 Verwendung
+1. In einem Projekt den Tab "Protokolle" öffnen
+2. Mehrere Protokolle per Checkbox auswählen
+3. Per Drag & Drop die gewünschte Reihenfolge festlegen
+4. "Abschlussbericht erstellen" klicken
+5. PDF wird mit allen Protokollen in der sortierten Reihenfolge generiert
+
+---
+
 ## Version 1.0.2 (14.11.2025)
 
 ### ✨ Features
