@@ -476,9 +476,6 @@ if ($action == 'create') {
                     } elseif ($obj->answer_type == 'select') {
                         // Dropdown for select answer type
                         // Check if there are predefined answers for this checkpoint
-                    } elseif ($obj->answer_type == 'select') {
-                        // Dropdown for select answer type
-                        // Check if there are predefined answers for this checkpoint
                         $sql_answers = "SELECT rowid, answer_value, answer_label, is_pass FROM ".MAIN_DB_PREFIX."checks5_checkpoint_answer";
                         $sql_answers .= " WHERE fk_checkpoint = ".$obj->fk_checkpoint." AND active = 1";
                         $sql_answers .= " ORDER BY position";
