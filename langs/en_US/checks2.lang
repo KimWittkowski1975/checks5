@@ -1,0 +1,162 @@
+# Dolibarr language file - Source file is en_US - checks5
+CHARSET=UTF-8
+
+# Module
+ModuleChecks2Name=Check Protocols
+ModuleChecks2Desc=Check Protocol Module for Projects
+
+# Menu
+Checks2=Check Protocols
+Categories=Categories
+Checkpoints=Checkpoints
+Templates=Templates
+Protocols=Protocols
+QuickLinks=Quick Links
+
+# Common
+Category=Category
+Checkpoint=Checkpoint
+Template=Template
+Protocol=Protocol
+Ref=Reference
+Label=Label
+Description=Description
+Position=Position
+Type=Type
+Status=Status
+Version=Version
+Active=Active
+Enabled=Enabled
+Disabled=Disabled
+Mandatory=Mandatory
+Optional=Optional
+Options=Options
+OptionsHelp=For select type: comma-separated values (value1,value2,value3)
+Clone=Clone
+CloneTemplate=Clone Template
+TemplateCloned=Template successfully cloned
+OriginalTemplate=Original Template
+NewProject=New Project
+NewLabel=New Label
+ConfirmDeleteTemplate=Are you sure you want to delete this template?
+DeleteTemplate=Delete Template
+
+# Types
+Text=Text
+Number=Number
+Boolean=Boolean/Yes-No
+Select=Select List
+Image=Image
+
+# Status
+Draft=Draft
+Validated=Validated
+InProgress=In Progress
+Completed=Completed
+Cancelled=Cancelled
+
+# Projects
+Project=Project
+SerialNumber=Serial Number
+
+# Results
+Pass=Pass
+Fail=Fail
+Result=Result
+
+# Actions
+NewCategory=New Category
+NewCheckpoint=New Checkpoint
+NewTemplate=New Template
+NewProtocol=New Protocol
+NewVersion=New Version
+DeleteCategory=Delete Category
+DeleteCheckpoint=Delete Checkpoint
+DeleteTemplate=Delete Template
+DeleteProtocol=Delete Protocol
+ConfirmDelete=Confirm Deletion
+ConfirmDeleteCategory=Are you sure you want to delete this category?
+ConfirmDeleteCheckpoint=Are you sure you want to delete this checkpoint?
+ConfirmDeleteTemplate=Are you sure you want to delete this template?
+ConfirmDeleteProtocol=Are you sure you want to delete this protocol?
+ConfirmNewVersion=Are you sure you want to create a new version of this template?
+
+# Messages
+RecordDeleted=Record deleted successfully
+RecordSaved=Record saved successfully
+ErrorRecordNotFound=Record not found
+ErrorCannotCreateDir=Cannot create directory %s
+
+# Permissions
+ReadChecks=Read checks and templates
+WriteChecks=Create/Update checks and templates
+DeleteChecks=Delete checks and templates
+
+# Misc
+Card=Card
+List=List
+Search=Search
+All=All
+None=None
+NoRecordsFound=No records found
+CreationDate=Creation Date
+LastModification=Last Modification
+CreatedBy=Created By
+Notes=Notes
+PrivateNote=Private Note
+PublicNote=Public Note
+Files=Files
+Document=Document
+GeneratePDF=Generate PDF
+
+# Setup
+Settings=Settings
+Checks2SetupInfo=Setup page for Checks2 module
+NumberingMask=Numbering mask for protocols
+Parameter=Parameter
+BackToModuleList=Back to module list
+
+# Errors
+ErrorFetchingCheckpoints=Error fetching checkpoints
+
+# Enhanced Protocol Creation
+TemplateCheckpoints=Template Checkpoints
+NoCheckpointsInTemplate=No checkpoints defined in this template
+SerialNumber=Serial Number
+NewProtocol=New Protocol
+
+# Status
+Draft=Draft
+Validated=Validated
+Locked=Locked
+
+# Checkpoint Answers
+CheckpointAnswers=Checkpoint Answers
+AnswerValue=Answer Value
+AnswerLabel=Answer Label
+IsPass=Pass/Fail Result
+IsPassHelp=Check if this answer means the checkpoint passes
+AddNewAnswer=Add New Answer
+ExistingAnswers=Existing Answers
+NoAnswersYet=No answers defined yet
+AnswerAdded=Answer added successfully
+AnswerDeleted=Answer deleted successfully
+CheckpointRequired=Checkpoint ID is required
+BackToCheckpoint=Back to Checkpoint
+Pass=Pass
+Fail=Fail
+Position=Position
+AnswerType=Answer Type
+ManageAnswers=Manage Answers
+NoCheckpointsSelected=No checkpoints selected for this template
+NoCheckpointsLinked=No checkpoints linked to this template
+MultiProjectSupportPending=Multi-product support coming soon
+CheckTheProjectsYouWantToAssignThenClickSave=Check the products you want to assign to this template, then click Save
+ProjectAssignmentsUpdated=Project assignments have been updated
+ProjectSelection=Project Selection
+SalesStatus=Sales Status
+PurchaseStatus=Purchase Status
+OnSell=For Sale
+NotOnSell=Not For Sale
+OnBuy=For Purchase
+NotOnBuy=Not For Purchase

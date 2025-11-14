@@ -1,0 +1,605 @@
+<?php
+/* Copyright (C) 2025 Kim Wittkowski <kim@wittkowski-it.de>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+// Load Dolibarr environment
+require '../../main.inc.php';
+require_once DOL_DOCUMENT_ROOT.'/core/lib/functions2.lib.php';
+require_once DOL_DOCUMENT_ROOT.'/core/class/html.form.class.php';
+require_once DOL_DOCUMENT_ROOT.'/core/class/html.formfile.class.php';
+require_once './class/protocol.class.php';
+require_once './class/template.class.php';
+require_once './class/checkpoint.class.php';
+require_once './class/category.class.php';
+
+// Load translation files required by the page
+$langs->loadLangs(array("checks5@checks5"));
+
+// Get parameters
+$id = GETPOST('id', 'int');
+$ref = GETPOST('ref', 'alpha');
+$action = GETPOST('action', 'aZ09');
+$confirm = GETPOST('confirm', 'alpha');
+$cancel = GETPOST('cancel', 'alpha');
+$contextpage = GETPOST('contextpage', 'aZ') ? GETPOST('contextpage', 'aZ') : 'protocolcard';
+$backtopage = GETPOST('backtopage', 'alpha');
+
+// Initialize technical objects
+$object = new Checks5Protocol($db);
+$template = new Checks5Template($db);
+$category = new Checks5Category($db);
+$checkpoint = new Checks5Checkpoint($db);
+$product = new Product($db);
+$extrafields = new ExtraFields($db);
+$form = new Form($db);
+$formfile = new FormFile($db);
+
+$hookmanager->initHooks(array('checks5protocolcard', 'globalcard'));
+
+// Fetch object
+if ($id > 0 || !empty($ref)) {
+    $result = $object->fetch($id, $ref);
+    if ($result < 0) {
+        dol_print_error($db, $object->error);
+        exit;
+    }
+}
+
+// Security check
+if (!$user->rights->checks5->read) accessforbidden();
+
+/*
+ * Actions
+ */
+
+$parameters = array();
+$reshook = $hookmanager->executeHooks('doActions', $parameters, $object, $action);
+if ($reshook < 0) setEventMessages($hookmanager->error, $hookmanager->errors, 'errors');
+
+if (empty($reshook)) {
+    $error = 0;
+
+    // Check edit protection for non-draft protocols
+    if (in_array($action, array('edit', 'update', 'save_answers', 'delete')) && $object->id > 0) {
+        if ($object->status != 0) {
+            setEventMessages("Cannot modify a validated or locked protocol", null, 'errors');
+            $action = '';
+            $error++;
+        }
+    }
+
+    // Cancel
+    if ($cancel) {
+        if ($action != 'addline' && $action != 'editline') {
+            $action = '';
+        }
+        if ($id > 0 || !empty($ref)) $urltogo = $backtopage ? $backtopage : dol_buildpath('/custom/checks5/protocol_list.php', 1);
+        else $urltogo = dol_buildpath('/custom/checks5/protocol_list.php', 1);
+        header("Location: ".$urltogo);
+        exit;
+    }
+
+    // Actions when creating
+    if ($action == 'add' && !empty($user->rights->checks5->write)) {
+        if (!$error) {
+            $object->ref = $object->getNextNumRef();
+            $object->fk_project = GETPOST('fk_project', 'int');
+            $object->serial_number = GETPOST('serial_number', 'alpha');
+            $object->status = 0; // Draft
+
+            // Auto-select template based on product
+            if ($object->fk_project > 0) {
+                $sql = "SELECT rowid FROM ".MAIN_DB_PREFIX."checks5_template WHERE fk_project = ".$object->fk_project." AND active = 1 LIMIT 1";
+                $resql = $db->query($sql);
+                if ($resql && $db->num_rows($resql) > 0) {
+                    $obj = $db->fetch_object($resql);
+                    $object->fk_template = $obj->rowid;
+                } else {
+                    setEventMessages("No active template found for selected product", null, 'errors');
+                    $error++;
+                }
+            } else {
+                setEventMessages("Please select a product", null, 'errors');
+                $error++;
+            }
+
+            // Validation - check if we have a valid template
+            if (!$error && (empty($object->fk_template) || $object->fk_template == -1)) {
+                setEventMessages("No template could be determined for the selected product", null, 'errors');
+                $error++;
+            }
+
+            if (!$error) {
+                // Get template version
+                $template_obj = new Checks5Template($db);
+                $template_obj->fetch($object->fk_template);
+                $object->fk_template_version = $template_obj->version;
+
+                $id = $object->create($user);
+                if ($id > 0) {
+                    $urltogo = $backtopage ? $backtopage : dol_buildpath('/custom/checks5/protocol_card.php', 1).'?id='.$id;
+                    header("Location: ".$urltogo);
+                    exit;
+                } else {
+                    $action = 'create';
+                    setEventMessages($object->error, $object->errors, 'errors');
+                }
+            } else {
+                $action = 'create';
+            }
+        }
+    }
+
+    // Action to save checkpoint answers
+    if ($action == 'save_answers' && !empty($user->rights->checks5->write)) {
+        // Check if protocol can be edited (only draft status)
+        if ($object->status != 0) {
+            setEventMessages("Cannot modify a validated or locked protocol", null, 'errors');
+            $error++;
+        }
+        
+        if (!$error) {
+            // Get all checkpoint answers from POST
+            foreach ($_POST as $key => $value) {
+                if (strpos($key, 'answer_') === 0) {
+                    $checkpoint_id = substr($key, 7); // Remove 'answer_' prefix
+                    $answer = GETPOST('answer_'.$checkpoint_id, 'alpha');
+                    $comments = GETPOST('comments_'.$checkpoint_id, 'alpha');
+                    
+                    // Save answer even if empty (to allow clearing answers)
+                    // Check if answer already exists
+                    $sql_check = "SELECT rowid FROM ".MAIN_DB_PREFIX."checks5_protocol_answer";
+                    $sql_check .= " WHERE fk_protocol = ".$object->rowid." AND fk_checkpoint = ".$checkpoint_id;
+                    $resql_check = $db->query($sql_check);
+                    
+                    if ($resql_check && $db->num_rows($resql_check) > 0) {
+                        // Update existing answer - use answer_value column
+                        $sql_update = "UPDATE ".MAIN_DB_PREFIX."checks5_protocol_answer";
+                        $sql_update .= " SET answer_value = '".$db->escape($answer)."'";
+                        if (!empty($comments)) {
+                            // Only add comments if column exists, otherwise skip
+                            $sql_update .= ", comments = '".$db->escape($comments)."'";
+                        }
+                        $sql_update .= " WHERE fk_protocol = ".$object->rowid." AND fk_checkpoint = ".$checkpoint_id;
+                        $result = $db->query($sql_update);
+                        if (!$result) {
+                            setEventMessages("Error updating answer: ".$db->lasterror(), null, 'errors');
+                            $error++;
+                        }
+                    } else {
+                        // Insert new answer (only if not empty) - use answer_value column
+                        if ($answer !== '') {
+                            $sql_insert = "INSERT INTO ".MAIN_DB_PREFIX."checks5_protocol_answer";
+                            $sql_insert .= " (fk_protocol, fk_checkpoint, answer_value, date_creation, fk_user_creat)";
+                            $sql_insert .= " VALUES (".$object->rowid.", ".$checkpoint_id.", '".$db->escape($answer)."', NOW(), ".$user->id.")";
+                            $result = $db->query($sql_insert);
+                            if (!$result) {
+                                setEventMessages("Error inserting answer: ".$db->lasterror(), null, 'errors');
+                                $error++;
+                            }
+                        }
+                    }
+                }
+            }
+            
+            if (!$error) {
+                // Process signature data if provided
+                $signature_name = GETPOST('signature_name', 'aZ09');
+                $signature_data_base64 = GETPOST('signature_data_base64', 'alphanohtml');
+                
+                // Debug logging
+                dol_syslog("Checks5 Protocol - Signature data received: name=".$signature_name.", data_length=".strlen($signature_data_base64));
+                
+                // Mark protocol as completed and save signature
+                $sql_complete = "UPDATE ".MAIN_DB_PREFIX."checks5_protocol SET status = 1";
+                
+                // Add signature data if provided
+                if (!empty($signature_name) && !empty($signature_data_base64)) {
+                    $sql_complete .= ", signature_name = '".$db->escape($signature_name)."'";
+                    $sql_complete .= ", signature_data = '".$db->escape($signature_data_base64)."'";
+                    $sql_complete .= ", signature_date = NOW()";
+                    $sql_complete .= ", signature_ip = '".$db->escape(getUserRemoteIP())."'";
+                }
+                
+                $sql_complete .= " WHERE rowid = ".$object->rowid;
+                $result = $db->query($sql_complete);
+                
+                if ($result) {
+                    setEventMessages("Protocol completed successfully", null, 'mesgs');
+                    
+                    // Redirect to protocol list
+                    header("Location: " . dol_buildpath('/custom/checks5/protocol_list.php', 1));
+                    exit;
+                } else {
+                    setEventMessages("Error updating protocol status: ".$db->lasterror(), null, 'errors');
+                    $error++;
+                }
+            }
+            
+            if ($error) {
+                // Stay on the same page to show errors
+                $action = '';
+            }
+        }
+    }
+}
+
+/*
+ * View
+ */
+
+llxHeader('', $langs->trans('ProtocolCard'));
+
+if ($action == 'create') {
+    print load_fiche_titre($langs->trans('NewProtocol'));
+
+    print '<form method="POST" action="'.$_SERVER["PHP_SELF"].'">';
+    print '<input type="hidden" name="token" value="'.newToken().'">';
+    print '<input type="hidden" name="action" value="add">';
+    print '<input type="hidden" name="backtopage" value="'.$backtopage.'">';
+
+    print '<table class="border centpercent tableforfieldcreate">'."\n";
+
+    // Product (only show products that have templates)
+    print '<tr><td class="fieldrequired">'.$langs->trans("Product").'</td><td>';
+    
+    // Get products that have templates
+    $sql = "SELECT DISTINCT p.rowid, p.ref, p.label, t.rowid as template_id, t.ref as template_ref, t.label as template_label, t.version";
+    $sql .= " FROM ".MAIN_DB_PREFIX."product p";
+    $sql .= " INNER JOIN ".MAIN_DB_PREFIX."checks5_template t ON t.fk_project = p.rowid";
+    $sql .= " WHERE t.active = 1";
+    $sql .= " ORDER BY p.ref";
+    
+    $resql = $db->query($sql);
+    $product_options = array();
+    $product_templates = array(); // Map product_id -> template_id
+    
+    if ($resql) {
+        while ($obj = $db->fetch_object($resql)) {
+            $product_options[$obj->rowid] = $obj->ref . ' - ' . $obj->label . ' (Template: ' . $obj->template_ref . ')';
+            $product_templates[$obj->rowid] = $obj->template_id;
+        }
+    }
+    
+    if (count($product_options) > 0) {
+        print $form->selectarray('fk_project', $product_options, GETPOST('fk_project', 'int'), 1);
+        print '<br><em>Only products with available templates are shown.</em>';
+    } else {
+        print '<em>No products with templates found. Please create templates first.</em>';
+    }
+    print '</td></tr>';
+
+    // Template (hidden - auto-selected based on product)
+    print '<input type="hidden" name="fk_template" id="fk_template" value="">';
+    
+    // Show selected template info
+    $selected_product = GETPOST('fk_project', 'int');
+    if ($selected_product > 0 && isset($product_templates[$selected_product])) {
+        print '<tr><td>'.$langs->trans("Template").'</td><td>';
+        $template_obj = new Checks5Template($db);
+        if ($template_obj->fetch($product_templates[$selected_product]) > 0) {
+            print $template_obj->ref . ' - ' . $template_obj->label . ' (v' . $template_obj->version . ')';
+            print '<script>document.getElementById("fk_template").value = "' . $product_templates[$selected_product] . '";</script>';
+        }
+        print '</td></tr>';
+    }
+
+    // Serial Number
+    print '<tr><td class="fieldrequired">'.$langs->trans("SerialNumber").'</td><td>';
+    print '<input class="flat" type="text" size="32" name="serial_number" value="'.dol_escape_htmltag(GETPOST('serial_number', 'alpha')).'">';
+    print '</td></tr>';
+
+    print '</table>';
+
+    print $form->buttonsSaveCancel();
+
+    print '</form>';
+} else {
+    // Show protocol details with checkpoints and answers
+    if ($id > 0) {
+        // Debug: Show what's in the object
+        print '<!-- Debug Object: ID='.$object->rowid.', Template='.$object->fk_template.', Product='.$object->fk_project.', Status='.$object->status.' -->';
+        
+        $head = array();
+        $head[0][0] = dol_buildpath('/custom/checks5/protocol_card.php', 1).'?id='.$id;
+        $head[0][1] = $langs->trans('Protocol');
+        $head[0][2] = 'protocol';
+        
+        print dol_get_fiche_head($head, 'protocol', $langs->trans('Protocol'), -1, 'checks5@checks5');
+        
+        // Protocol header info
+        print '<table class="border centpercent tableforfield">';
+        print '<tr><td class="fieldname">'.$langs->trans("Ref").'</td><td>'.$object->ref.'</td></tr>';
+        print '<tr><td class="fieldname">'.$langs->trans("Product").'</td><td>';
+        if ($object->fk_project > 0) {
+            $prod = new Product($db);
+            if ($prod->fetch($object->fk_project) > 0) {
+                print $prod->getNomUrl(1);
+            }
+        }
+        print '</td></tr>';
+        print '<tr><td class="fieldname">'.$langs->trans("Template").'</td><td>';
+        if ($object->fk_template > 0) {
+            $tmpl = new Checks5Template($db);
+            if ($tmpl->fetch($object->fk_template) > 0) {
+                print $tmpl->ref . ' - ' . $tmpl->label . ' (v' . $tmpl->version . ')';
+            }
+        } else {
+            print '<em>No template (fk_template = '.$object->fk_template.')</em>';
+        }
+        print '</td></tr>';
+        print '<tr><td class="fieldname">'.$langs->trans("SerialNumber").'</td><td>'.$object->serial_number.'</td></tr>';
+        print '<tr><td class="fieldname">'.$langs->trans("Status").'</td><td>';
+        $status_labels = array(0 => 'Draft', 1 => 'Validated', 2 => 'Locked');
+        $status_colors = array(0 => 'badge badge-status0', 1 => 'badge badge-status4', 2 => 'badge badge-status8');
+        print '<span class="'.$status_colors[$object->status].'">'.$status_labels[$object->status].'</span>';
+        
+        if ($object->status > 0) {
+            print '<br><span class="opacitymedium"><em>';
+            print img_picto('', 'lock', 'class="paddingright"');
+            print 'This protocol is locked and cannot be edited. ';
+            print '<strong>Printing is still available.</strong>';
+            print '</em></span>';
+        } else {
+            print '<br><span class="opacitymedium"><em>';
+            print img_picto('', 'edit', 'class="paddingright"');
+            print 'This protocol can be edited until it is saved/validated.';
+            print '</em></span>';
+        }
+        
+        print '</td></tr>';
+        print '</table>';
+        
+        print dol_get_fiche_end();
+        
+        // Action buttons
+        print '<div class="tabsAction">';
+        
+        // Print PDF button
+        if ($object->id > 0) {
+            print '<a class="butAction" href="protocol_print.php?id='.$object->id.'" target="_blank">'.$langs->trans('PrintPDF').'</a>';
+        }
+        
+        print '</div>';
+        
+        // Checkpoints and answers section
+        print '<div class="fichecenter">';
+        print '<div class="underbanner clearboth"></div>';
+        
+        print load_fiche_titre($langs->trans('Checkpoints'), '', '');
+        
+        // Get checkpoints from template
+        if (empty($object->fk_template)) {
+            print '<div class="error">No template associated with this protocol</div>';
+        } else {
+            $sql = "SELECT tc.fk_checkpoint, tc.position, c.label, c.description, c.answer_type, cat.label as category_label";
+            $sql .= " FROM ".MAIN_DB_PREFIX."checks5_template_checkpoint tc";
+            $sql .= " LEFT JOIN ".MAIN_DB_PREFIX."checks5_checkpoint c ON c.rowid = tc.fk_checkpoint";
+            $sql .= " LEFT JOIN ".MAIN_DB_PREFIX."checks5_category cat ON cat.rowid = c.fk_category";
+            $sql .= " WHERE tc.fk_template = ".((int)$object->fk_template);
+            $sql .= " ORDER BY tc.position, c.label";
+            
+            // Debug: Show the SQL query
+            print '<!-- Debug SQL: '.$sql.' -->';
+            
+            $resql = $db->query($sql);
+            if ($resql) {
+                $num = $db->num_rows($resql);
+                print '<!-- Debug: Found '.$num.' checkpoints -->';
+                
+                if ($num > 0) {
+                
+                // Show editing status message
+                if ($object->status > 0) {
+                    print '<div class="info">';
+                    print img_picto('', 'lock', 'class="paddingright"');
+                    print '<strong>This protocol is finalized and cannot be edited.</strong> ';
+                    print 'You can still view the results below and print the protocol using the Print PDF button above.';
+                    print '</div><br>';
+                }
+                
+                print '<form method="POST" action="'.$_SERVER["PHP_SELF"].'?id='.$id.'">';
+                print '<input type="hidden" name="token" value="'.newToken().'">';
+                print '<input type="hidden" name="action" value="save_answers">';
+                
+                print '<table class="noborder centpercent">';
+                print '<tr class="liste_titre">';
+                print '<th>'.$langs->trans("Position").'</th>';
+                print '<th>'.$langs->trans("Category").'</th>';
+                print '<th>'.$langs->trans("Checkpoint").'</th>';
+                print '<th>'.$langs->trans("Description").'</th>';
+                print '<th class="center">'.$langs->trans("Answer").'</th>';
+                print '<th class="center">'.$langs->trans("Comments").'</th>';
+                print '</tr>';
+                
+                $i = 0;
+                while ($obj = $db->fetch_object($resql)) {
+                    $i++;
+                    print '<tr class="oddeven">';
+                    print '<td class="center">'.$obj->position.'</td>';
+                    print '<td>'.$obj->category_label.'</td>';
+                    print '<td>'.$obj->label.'</td>';
+                    print '<td>'.$obj->description.'</td>';
+                    print '<td class="center">';
+                    
+                    // Get existing answer from the already loaded answers array
+                    $existing_answer = '';
+                    $existing_comments = '';
+                    if (isset($object->answers[$obj->fk_checkpoint])) {
+                        $existing_answer = $object->answers[$obj->fk_checkpoint]['answer'];
+                        $existing_comments = $object->answers[$obj->fk_checkpoint]['comments'];
+                    }
+                    
+                    // Display different input types based on answer_type
+                    $readonly_attr = ($object->status > 0) ? ' readonly disabled' : '';
+                    $disabled_attr = ($object->status > 0) ? ' disabled' : '';
+                    
+                    if ($obj->answer_type == 'text') {
+                        // Text input for text answer type
+                        print '<input type="text" name="answer_'.$obj->fk_checkpoint.'" value="'.dol_escape_htmltag($existing_answer).'" size="30"'.$readonly_attr.'>';
+                    } else {
+                        // Dropdown for dropdown/select answer type
+                        // Answer dropdown (use predefined answers for this checkpoint)
+                        $sql_answers = "SELECT rowid, answer_value, answer_label, is_pass FROM ".MAIN_DB_PREFIX."checks5_checkpoint_answer";
+                        $sql_answers .= " WHERE fk_checkpoint = ".$obj->fk_checkpoint." AND active = 1";
+                        $sql_answers .= " ORDER BY position";
+                        $resql_answers = $db->query($sql_answers);
+                        
+                        if ($resql_answers && $db->num_rows($resql_answers) > 0) {
+                            $answer_options = array('' => '');
+                            while ($obj_ans = $db->fetch_object($resql_answers)) {
+                                $pass_indicator = $obj_ans->is_pass ? ' ✓' : ' ✗';
+                                $answer_options[$obj_ans->answer_value] = $obj_ans->answer_label . $pass_indicator;
+                            }
+                            if ($object->status > 0) {
+                                // Show as readonly text for locked protocols
+                                $selected_label = isset($answer_options[$existing_answer]) ? $answer_options[$existing_answer] : $existing_answer;
+                                print '<span class="badge badge-info">'.$selected_label.'</span>';
+                            } else {
+                                print $form->selectarray('answer_'.$obj->fk_checkpoint, $answer_options, $existing_answer, 0);
+                            }
+                        } else {
+                            // Fallback to generic answers if no specific answers defined
+                            $answer_options = array(
+                                '' => '',
+                                'PASS' => $langs->trans('Pass'),
+                                'FAIL' => $langs->trans('Fail'),
+                                'NA' => $langs->trans('NotApplicable')
+                            );
+                            if ($object->status > 0) {
+                                // Show as readonly text for locked protocols
+                                $selected_label = isset($answer_options[$existing_answer]) ? $answer_options[$existing_answer] : $existing_answer;
+                                print '<span class="badge badge-info">'.$selected_label.'</span>';
+                            } else {
+                                print $form->selectarray('answer_'.$obj->fk_checkpoint, $answer_options, $existing_answer, 0);
+                            }
+                        }
+                    }
+                    print '</td>';
+                    print '<td class="center">';
+                    if ($object->status > 0) {
+                        // Show comments as readonly text for locked protocols
+                        print nl2br(dol_escape_htmltag($existing_comments));
+                    } else {
+                        print '<textarea name="comments_'.$obj->fk_checkpoint.'" rows="2" cols="30">'.$existing_comments.'</textarea>';
+                    }
+                    print '</td>';
+                    print '</tr>';
+                }
+                
+                print '</table>';
+                
+                // Signature Section
+                print '<br><br>';
+                print load_fiche_titre($langs->trans('Signature'), '', '');
+                
+                print '<div class="tablepublicpayment" style="margin: 20px auto; max-width: 600px; padding: 20px; border: 1px solid #ccc;">';
+                print '<div style="margin-bottom: 10px;">';
+                print '<label for="signature_name" style="font-weight: bold;">'.$langs->trans("Name").':</label><br>';
+                print '<input type="text" id="signature_name" name="signature_name" placeholder="'.$langs->trans("Lastname").'" class="flat minwidth300" autofocus';
+                if ($object->status > 0) {
+                    print ' readonly disabled value="'.$object->signature_name.'"';
+                }
+                print '>';
+                print '<input type="hidden" id="signature_data_base64" name="signature_data_base64" value="" />';
+                print '</div>';
+                
+                print '<div style="margin-bottom: 10px;">';
+                print '<label style="font-weight: bold;">'.$langs->trans("Signature").':</label><br>';
+                
+                // If protocol is validated and has signature, show it
+                if ($object->status > 0 && !empty($object->signature_data)) {
+                    print '<img src="data:image/png;base64,'.$object->signature_data.'" style="border: 2px solid #000; max-width: 500px;" />';
+                    if (!empty($object->signature_date)) {
+                        print '<div style="font-style: italic; margin-top: 5px;">Signed on: '.dol_print_date($object->signature_date, 'dayhour').'</div>';
+                    }
+                } else {
+                    print '<div id="signature" style="border: 2px solid #000; margin-top: 5px;"></div>';
+                }
+                
+                print '</div>';
+                
+                if ($object->status == 0) {
+                    print '<div style="text-align: center; margin-top: 10px;">';
+                    print '<input type="button" class="button buttonreset" id="clearsignature" value="'.$langs->trans("ClearSignature").'" style="margin-right: 10px;">';
+                    print '<input type="button" class="button button-save" id="signbutton" value="'.$langs->trans("Save").'" disabled>';
+                    print '</div>';
+                }
+                print '</div>';
+                
+                // Add jSignature JavaScript only for draft protocols
+                if ($object->status == 0) {
+                    print '<script src="'.DOL_URL_ROOT.'/includes/jquery/plugins/jSignature/jSignature.js"></script>';
+                    print '<script type="text/javascript">
+                    $(document).ready(function() {
+                        $("#signature").jSignature({ 
+                            color:"#000", 
+                            lineWidth:0, 
+                            height: 180,
+                            width: 500
+                        });
+                        
+                        $("#signature").on("change",function(){
+                            $("#clearsignature").show();
+                            $("#signbutton").attr("disabled", false);
+                        });
+                        
+                        $("#signbutton").on("click",function(){
+                            var signature = $("#signature").jSignature("getData", "image");
+                            var name = $("#signature_name").val();
+                            
+                            if (!name) {
+                                alert("'.$langs->trans("PleaseEnterYourName").'");
+                                return;
+                            }
+                            
+                            // Check if signature was drawn
+                            if (signature && signature[1]) {
+                                // Store signature data (base64 PNG) in hidden field
+                                $("#signature_data_base64").val(signature[1]);
+                                
+                                // Auto-submit form
+                                $("form").submit();
+                            } else {
+                                alert("'.$langs->trans("PleaseDrawYourSignature").'");
+                            }
+                        });
+                        
+                        $("#clearsignature").on("click",function(){
+                            $("#signature").jSignature("clear");
+                            $("#signbutton").attr("disabled", true);
+                        });
+                        
+                        $("#signbutton").attr("disabled", true);
+                    });
+                    </script>';
+                }
+                
+                print '</form>';
+                } else {
+                    print '<div class="info">'.$langs->trans('NoCheckpointsFound').'</div>';
+                }
+            } else {
+                print '<div class="error">Error loading checkpoints: '.$db->lasterror().'</div>';
+            }
+        }        print '</div>';
+    } else {
+        print "No protocol selected";
+    }
+}
+
+llxFooter();
+$db->close();
