@@ -1,5 +1,26 @@
 # Checks5 Module - Changelog
 
+## Version 1.0.2 (14.11.2025)
+
+### ✨ Features
+- **Templates sind jetzt standalone**: Templates können ohne Produkt/Projekt-Verknüpfung erstellt werden
+- **Freie Template-Auswahl bei Protokollen**: Bei der Protokoll-Erstellung werden ALLE aktiven Templates angezeigt
+- **Optionale Projekt-Referenz**: Protokolle können optional einem Projekt zugeordnet werden (nur zur Organisation)
+
+### 🔄 Änderungen
+- **template_card.php**: Produkt/Projekt-Feld aus CREATE, EDIT und CLONE Formularen entfernt
+- **template_card.php**: `fk_project` wird nicht mehr gesetzt bei Template-Erstellung/-Bearbeitung
+- **protocol_card.php**: Manuelle Template-Auswahl statt Auto-Selektion basierend auf Projekt
+- **protocol_card.php**: Projekt-Feld ist jetzt optional (nur zur organisatorischen Zuordnung)
+
+### 💡 Hintergrund
+Die ursprüngliche Logik verlangte, dass jedes Template einem Projekt zugeordnet sein musste. Das schränkte die Flexibilität ein, da Templates nicht wiederverwendet werden konnten. Jetzt sind Templates eigenständige Entitäten, die überall verwendet werden können.
+
+### 🗃️ Datenbank-Hinweis
+Das Feld `llx_checks5_template.fk_project` existiert weiterhin in der Datenbank (für bereits existierende Templates), wird aber bei neuen Templates nicht mehr gesetzt.
+
+---
+
 ## Version 1.0.1 (14.11.2025)
 
 ### 🐛 Bugfixes
