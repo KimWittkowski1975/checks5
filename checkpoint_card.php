@@ -156,7 +156,9 @@ if (empty($reshook)) {
             if (!$error) {
                 $result = $object->update($user);
                 if ($result > 0) {
-                    $action = 'view';
+                    setEventMessages($langs->trans("RecordSaved"), null, 'mesgs');
+                    header("Location: ".$_SERVER['PHP_SELF'].'?id='.$object->id);
+                    exit;
                 } else {
                     $action = 'edit';
                     setEventMessages($object->error, $object->errors, 'errors');
@@ -212,9 +214,13 @@ if (empty($reshook)) {
                         }
                     }
                     
+                    setEventMessages($langs->trans("CheckpointCreated"), null, 'mesgs');
                     $urltogo = $backtopage ? $backtopage : dol_buildpath('/custom/checks5/checkpoint_card.php', 1).'?id='.$id;
                     header("Location: ".$urltogo);
                     exit;
+                } else {
+                    setEventMessages($object->error, $object->errors, 'errors');
+                    $action = 'create';
                 }
             }
         }

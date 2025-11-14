@@ -234,7 +234,7 @@ $nbtotalofrecords = '';
 if (!getDolGlobalInt('MAIN_DISABLE_FULL_SCANLIST')) {
 	$sqlforcount = "SELECT COUNT(t.rowid) as nbtotalofrecords";
 	$sqlforcount .= " FROM ".MAIN_DB_PREFIX."checks5_template as t";
-	$sqlforcount .= " LEFT JOIN ".MAIN_DB_PREFIX."product as p ON t.fk_project = p.rowid";
+	$sqlforcount .= " LEFT JOIN ".MAIN_DB_PREFIX."projet as p ON t.fk_project = p.rowid";
 	$sqlforcount .= " WHERE 1 = 1";
 	
 	if ($search_ref) $sqlforcount .= " AND t.ref LIKE '%".$db->escape($search_ref)."%'";
@@ -260,12 +260,12 @@ if (!getDolGlobalInt('MAIN_DISABLE_FULL_SCANLIST')) {
 
 // Complete list
 $sql = "SELECT t.rowid, t.ref, t.label, t.description, t.version, t.active, t.fk_project,";
-$sql .= " p.ref as product_ref, p.label as product_label,";
-$sql .= " GROUP_CONCAT(DISTINCT prod.ref ORDER BY prod.ref ASC SEPARATOR ', ') as linked_products";
+$sql .= " p.ref as project_ref, p.title as project_label,";
+$sql .= " GROUP_CONCAT(DISTINCT proj.ref ORDER BY proj.ref ASC SEPARATOR ', ') as linked_projects";
 $sql .= " FROM ".MAIN_DB_PREFIX."checks5_template as t";
-$sql .= " LEFT JOIN ".MAIN_DB_PREFIX."product as p ON t.fk_project = p.rowid";
-$sql .= " LEFT JOIN ".MAIN_DB_PREFIX."checks5_template_product as tp ON t.rowid = tp.fk_template";
-$sql .= " LEFT JOIN ".MAIN_DB_PREFIX."product as prod ON tp.fk_project = prod.rowid";
+$sql .= " LEFT JOIN ".MAIN_DB_PREFIX."projet as p ON t.fk_project = p.rowid";
+$sql .= " LEFT JOIN ".MAIN_DB_PREFIX."checks5_template_project as tp ON t.rowid = tp.fk_template";
+$sql .= " LEFT JOIN ".MAIN_DB_PREFIX."projet as proj ON tp.fk_projet = proj.rowid";
 if (isset($extrafields->attributes[$object->table_element]['label']) && is_array($extrafields->attributes[$object->table_element]['label']) && count($extrafields->attributes[$object->table_element]['label'])) {
 	$sql .= ' LEFT JOIN '.MAIN_DB_PREFIX.$object->table_element.'_extrafields as ef on (t.rowid = ef.fk_object)';
 }

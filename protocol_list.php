@@ -53,14 +53,14 @@ $offset = $limit * $page;
 // Search filters
 $search_ref = GETPOST("search_ref", 'alpha');
 $search_template = GETPOST("search_template", 'int');
-$search_product = GETPOST("search_product", 'int');
+$search_project = GETPOST("search_project", 'int');
 $search_serial = GETPOST("search_serial", 'alpha');
 $search_status = GETPOST("search_status", 'int');
 
 // Initialize technical objects
 $object = new Checks5Protocol($db);
 $template = new Checks5Template($db);
-$product = new Product($db);
+$project = new Project($db);
 $form = new Form($db);
 
 $hookmanager->initHooks(array('checks5protocollist'));
@@ -103,22 +103,22 @@ llxHeader('', $title, $help_url);
 // Build and execute select
 $sql = "SELECT p.rowid, p.ref, p.fk_template, p.fk_project, p.serial_number, p.date_creation, p.status,";
 $sql .= " t.label as template_label,";
-$sql .= " pr.ref as product_ref, pr.label as product_label";
+$sql .= " pr.ref as project_ref, pr.title as project_title";
 $sql .= " FROM ".MAIN_DB_PREFIX."checks5_protocol as p";
 $sql .= " LEFT JOIN ".MAIN_DB_PREFIX."checks5_template as t ON p.fk_template = t.rowid";
-$sql .= " LEFT JOIN ".MAIN_DB_PREFIX."product as pr ON p.fk_project = pr.rowid";
+$sql .= " LEFT JOIN ".MAIN_DB_PREFIX."projet as pr ON p.fk_project = pr.rowid";
 $sql .= " WHERE 1 = 1";
 
 if ($search_ref) $sql .= " AND p.ref LIKE '%".$db->escape($search_ref)."%'";
 if ($search_template > 0) $sql .= " AND p.fk_template = ".$search_template;
-if ($search_product > 0) $sql .= " AND p.fk_project = ".$search_product;
+if ($search_project > 0) $sql .= " AND p.fk_project = ".$search_project;
 if ($search_serial) $sql .= " AND p.serial_number LIKE '%".$db->escape($search_serial)."%'";
 if ($search_status !== '' && $search_status >= 0) $sql .= " AND p.status = ".$search_status;
 
 $sql .= " ORDER BY p.date_creation DESC";
 
 // Count total records for pagination (without limit)
-$sqlforcount = str_replace('SELECT p.rowid, p.ref, p.fk_template, p.fk_project, p.serial_number, p.date_creation, p.status, t.label as template_label, pr.ref as product_ref, pr.label as product_label', 'SELECT COUNT(p.rowid) as nb', $sql);
+$sqlforcount = str_replace('SELECT p.rowid, p.ref, p.fk_template, p.fk_project, p.serial_number, p.date_creation, p.status, t.label as template_label, pr.ref as project_ref, pr.title as project_title', 'SELECT COUNT(p.rowid) as nb', $sql);
 $resqlcount = $db->query($sqlforcount);
 if ($resqlcount) {
     $objcount = $db->fetch_object($resqlcount);
@@ -180,9 +180,9 @@ if ($resql_tpl) {
 print $form->selectarray('search_template', $templates_array, $search_template, 1);
 print '</td>';
 
-// Product
-print '<td class="liste_titre">';
-print $form->select_produits($search_product, 'search_product', '', 0);
+// Project
+print '<td class="liste_titre"';
+print $form->select_projects(0, $search_project, 'search_project', 0, 0, 1, 0, 0, 0, 0, '', 0, 0, 'maxwidth300');
 print '</td>';
 
 // Serial Number
@@ -243,12 +243,12 @@ if ($num > 0) {
         print $obj->template_label;
         print '</td>';
 
-        // Product
+        // Project
         print '<td>';
         if ($obj->fk_project > 0) {
-            $product_temp = new Product($db);
-            $product_temp->fetch($obj->fk_project);
-            print $product_temp->getNomUrl(1);
+            $project_temp = new Project($db);
+            $project_temp->fetch($obj->fk_project);
+            print $project_temp->getNomUrl(1);
         }
         print '</td>';
 
