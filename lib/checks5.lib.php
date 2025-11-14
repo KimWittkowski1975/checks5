@@ -93,6 +93,11 @@ function checks5AdminPrepareHead()
     $head[$h][2] = 'settings';
     $h++;
 
+    $head[$h][0] = dol_buildpath("/checks5/admin/protocol_admin.php", 1);
+    $head[$h][1] = $langs->trans("Protocols");
+    $head[$h][2] = 'protocols';
+    $h++;
+
     // Show more tabs from modules
     complete_head_from_modules($conf, $langs, null, $head, $h, 'checks5admin');
     complete_head_from_modules($conf, $langs, null, $head, $h, 'checks5admin', 'remove');
