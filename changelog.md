@@ -1,5 +1,32 @@
 # Checks5 Module - Changelog
 
+## Version 1.0.4 (14.11.2025)
+
+### ✨ Neue Features
+- **Admin-Protokollverwaltung**: Neue Admin-Seite zum Verwalten aller Protokolle
+- **Erweiterte Löschrechte**: Administratoren können ALLE Protokolle löschen (auch validierte/gesperrte)
+- **Protokoll-Statistiken**: Übersicht über Draft/Validated/Locked Protokolle
+- **Warnsymbole**: Visuelle Warnung beim Löschen von validierten/gesperrten Protokollen
+
+### 🔧 Technische Änderungen
+- **admin/protocol_admin.php**: Neue Admin-Seite mit erweitertem Löschrecht
+- **lib/checks5.lib.php**: Admin-Tab "Protocols" hinzugefügt
+- **Sicherheit**: Nur Admins haben Zugriff auf die erweiterten Löschfunktionen
+
+### 📋 Verwendung
+1. Als Admin einloggen
+2. Module Setup → Checks5 → Tab "Protocols"
+3. Alle Protokolle werden angezeigt mit Filterfunktionen
+4. Löschen-Button ist für ALLE Protokolle verfügbar (mit Bestätigung)
+5. Warnsymbol ⚠️ bei validierten/gesperrten Protokollen
+
+### 🐛 Bugfixes
+- **Delete-Funktion**: Funktioniert jetzt korrekt (springt nicht mehr in Edit-Modus)
+- **Bestätigungsdialog**: Wird korrekt vor dem Löschen angezeigt
+- **Cascade-Delete**: Protokoll-Antworten werden vor dem Protokoll gelöscht
+
+---
+
 ## Version 1.0.3 (14.11.2025)
 
 ### ✨ Neue Features
