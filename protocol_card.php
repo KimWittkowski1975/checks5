@@ -450,9 +450,35 @@ if ($action == 'create') {
                     if ($obj->answer_type == 'text') {
                         // Text input for text answer type
                         print '<input type="text" name="answer_'.$obj->fk_checkpoint.'" value="'.dol_escape_htmltag($existing_answer).'" size="30"'.$readonly_attr.'>';
-                    } else {
-                        // Dropdown for dropdown/select answer type
-                        // Answer dropdown (use predefined answers for this checkpoint)
+                    } elseif ($obj->answer_type == 'number') {
+                        // Number input for number answer type
+                        print '<input type="number" name="answer_'.$obj->fk_checkpoint.'" value="'.dol_escape_htmltag($existing_answer).'" size="15" step="any"'.$readonly_attr.'>';
+                    } elseif ($obj->answer_type == 'date') {
+                        // Date input for date answer type
+                        if ($object->status > 0) {
+                            print dol_escape_htmltag($existing_answer);
+                        } else {
+                            print '<input type="date" name="answer_'.$obj->fk_checkpoint.'" value="'.dol_escape_htmltag($existing_answer).'"'.$readonly_attr.'>';
+                        }
+                    } elseif ($obj->answer_type == 'boolean') {
+                        // Boolean dropdown (Yes/No)
+                        $boolean_options = array(
+                            '' => '',
+                            'yes' => $langs->trans('Yes'),
+                            'no' => $langs->trans('No')
+                        );
+                        if ($object->status > 0) {
+                            $selected_label = isset($boolean_options[$existing_answer]) ? $boolean_options[$existing_answer] : $existing_answer;
+                            print '<span class="badge badge-info">'.$selected_label.'</span>';
+                        } else {
+                            print $form->selectarray('answer_'.$obj->fk_checkpoint, $boolean_options, $existing_answer, 0);
+                        }
+                    } elseif ($obj->answer_type == 'select') {
+                        // Dropdown for select answer type
+                        // Check if there are predefined answers for this checkpoint
+                    } elseif ($obj->answer_type == 'select') {
+                        // Dropdown for select answer type
+                        // Check if there are predefined answers for this checkpoint
                         $sql_answers = "SELECT rowid, answer_value, answer_label, is_pass FROM ".MAIN_DB_PREFIX."checks5_checkpoint_answer";
                         $sql_answers .= " WHERE fk_checkpoint = ".$obj->fk_checkpoint." AND active = 1";
                         $sql_answers .= " ORDER BY position";
