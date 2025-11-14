@@ -19,6 +19,7 @@ CREATE TABLE llx_checks5_checkpoint(
     label varchar(255) NOT NULL,
     description text,
     answer_type varchar(20) NOT NULL,
+    options text,
     position integer DEFAULT 0,
     is_mandatory tinyint DEFAULT 0,
     allow_images tinyint DEFAULT 0,
