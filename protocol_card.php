@@ -274,8 +274,27 @@ if ($action == 'create') {
 
     // Project (required)
     print '<tr><td class="fieldrequired">'.$langs->trans("Project").'</td><td>';
-    // select_projects($selected, $htmlname, $filter, $exclude, $mode, $filterkey, $socid, $limit, $forcefocus, $nooutput, $placeholder, $showempty, $forcecombo, $morecss, $projectsListId, $showproject, $options, $forceid)
-    print $form->select_projects(GETPOST('fk_project', 'int'), 'fk_project', '', '', 0, 0, 0, 0, 0, 0, '', 1, 0, 'maxwidth500');
+    
+    // Get all projects
+    $sql = "SELECT rowid, ref, title";
+    $sql .= " FROM ".MAIN_DB_PREFIX."projet";
+    $sql .= " WHERE entity IN (".getEntity('project').")";
+    $sql .= " ORDER BY ref";
+    
+    $resql = $db->query($sql);
+    $project_options = array();
+    
+    if ($resql) {
+        while ($obj = $db->fetch_object($resql)) {
+            $project_options[$obj->rowid] = $obj->ref . ' - ' . $obj->title;
+        }
+    }
+    
+    if (count($project_options) > 0) {
+        print $form->selectarray('fk_project', $project_options, GETPOST('fk_project', 'int'), 1);
+    } else {
+        print '<em>No projects found.</em>';
+    }
     print '</td></tr>';
 
     // Serial Number
