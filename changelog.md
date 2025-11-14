@@ -1,5 +1,95 @@
 # Checks5 Module - Changelog
 
+## Version 1.0.5 (14.11.2025)
+
+### ✨ Neue Checkpoint-Features
+
+#### 1. **Mehrfachauswahl (Multi-Select)**
+- Neues Feld `allow_multiple_selection` in Checkpoint-Konfiguration
+- Wenn aktiviert: Benutzer können mehrere Optionen gleichzeitig auswählen
+- Darstellung als Checkbox-Liste statt Dropdown
+- Speicherung als komma-separierte Werte
+- Im View-Modus werden alle ausgewählten Werte als Badges angezeigt
+
+#### 2. **Datei-Upload pro Checkpoint**
+- Neues Feld `allow_file_upload` ermöglicht Datei-Uploads
+- Unterstützt Bilder, PDFs und Office-Dokumente
+- Max. 2MB pro Datei
+- Dateien werden pro Checkpoint gespeichert
+
+#### 3. **Stopper-Funktion**
+- Neues Feld `is_stopper` markiert kritische Checkpoints
+- Visuell hervorgehoben mit ⚠️ Symbol und farbiger Zeile
+- Stopper-Checkpoints erfordern besondere Aufmerksamkeit
+- Badge-Anzeige: "⚠️ STOPPER"
+
+#### 4. **Großes Textfeld (Textarea)**
+- Neuer Feldtyp `field_type = 'textarea'`
+- Ermöglicht umfangreiche Texteingaben (8 Zeilen x 60 Spalten)
+- Ideal für detaillierte Kommentare, Beschreibungen oder Anmerkungen
+- Im View-Modus mit Zeilenumbrüchen dargestellt
+
+### 🔧 Technische Änderungen
+
+#### Datenbank
+- Neue Felder in `llx_checks5_checkpoint`:
+  - `allow_multiple_selection` (tinyint) - Mehrfachauswahl erlauben
+  - `allow_file_upload` (tinyint) - Datei-Upload erlauben
+  - `is_stopper` (tinyint) - Als Stopper markieren
+  - `field_type` (varchar 50) - Feldtyp (standard, textarea, multi_select, file_upload)
+
+#### Geänderte Dateien
+- **sql/llx_checks5_checkpoint.sql**: Schema um neue Felder erweitert
+- **sql/llx_checks5_checkpoint_update_1.0.5.sql**: Update-Script für existierende Installationen
+- **class/checkpoint.class.php**: 
+  - Neue Properties hinzugefügt
+  - `fields` Array erweitert
+  - `create()` Methode angepasst
+  - `fetchAll()` und `fetchAllByTemplate()` erweitert
+- **checkpoint_card.php**:
+  - CREATE-Formular um neue Felder erweitert
+  - EDIT-Formular um neue Felder erweitert
+  - VIEW-Ansicht zeigt neue Felder mit Badges
+- **protocol_card.php**:
+  - SQL-Query lädt neue Felder
+  - Rendering-Logik für alle neuen Feldtypen
+  - Stopper-Checkpoints werden farblich hervorgehoben
+  - Multi-Select wird als Checkbox-Liste dargestellt
+  - Textarea mit 8 Zeilen Höhe
+  - File-Upload-Feld implementiert
+  - Save-Logic behandelt Multi-Select-Arrays korrekt
+- **langs/en_US/checks2.lang**: Neue Übersetzungen hinzugefügt
+
+### 📋 Verwendung
+
+#### Checkpoint mit Mehrfachauswahl erstellen:
+1. Checkpoint erstellen mit Type = "Select"
+2. Optionen eintragen (komma-separiert)
+3. "Allow Multiple Selection" auf "Yes" setzen
+4. Speichern
+
+#### Checkpoint mit Datei-Upload:
+1. Checkpoint erstellen
+2. "Allow File Upload" auf "Yes" setzen
+3. Bei Protokoll-Ausfüllung erscheint File-Upload-Feld
+
+#### Stopper-Checkpoint:
+1. Checkpoint erstellen
+2. "Mark as Stopper" auf "Yes" setzen
+3. Checkpoint wird mit ⚠️ Symbol und farbiger Zeile dargestellt
+
+#### Großes Textfeld:
+1. Checkpoint erstellen
+2. "Field Type" auf "Large Text Area" setzen
+3. Beim Ausfüllen erscheint 8-zeiliges Textarea
+
+### ⚠️ Hinweise
+- **File-Upload**: Aktuell nur Frontend-Integration, Backend-Speicherung folgt in v1.0.6
+- **Datenbank-Update**: Für existierende Installationen SQL-Update-Script ausführen
+- **Kompatibilität**: Abwärtskompatibel mit v1.0.4
+
+---
+
 ## Version 1.0.4 (14.11.2025)
 
 ### ✨ Neue Features

@@ -169,7 +169,17 @@ if (empty($reshook)) {
             foreach ($_POST as $key => $value) {
                 if (strpos($key, 'answer_') === 0) {
                     $checkpoint_id = substr($key, 7); // Remove 'answer_' prefix
-                    $answer = GETPOST('answer_'.$checkpoint_id, 'alpha');
+                    
+                    // Check if this is an array (multi-select)
+                    $answer_raw = GETPOST('answer_'.$checkpoint_id, 'array');
+                    if (is_array($answer_raw) && count($answer_raw) > 0) {
+                        // Multi-select: join array values with comma
+                        $answer = implode(',', $answer_raw);
+                    } else {
+                        // Single value
+                        $answer = GETPOST('answer_'.$checkpoint_id, 'alpha');
+                    }
+                    
                     $comments = GETPOST('comments_'.$checkpoint_id, 'alpha');
                     
                     // Save answer even if empty (to allow clearing answers)
@@ -420,7 +430,9 @@ if ($action == 'create') {
         if (empty($object->fk_template)) {
             print '<div class="error">No template associated with this protocol</div>';
         } else {
-            $sql = "SELECT tc.fk_checkpoint, tc.position, c.label, c.description, c.answer_type, cat.label as category_label";
+            $sql = "SELECT tc.fk_checkpoint, tc.position, c.label, c.description, c.answer_type,";
+            $sql .= " c.allow_multiple_selection, c.allow_file_upload, c.is_stopper, c.field_type,";
+            $sql .= " cat.label as category_label";
             $sql .= " FROM ".MAIN_DB_PREFIX."checks5_template_checkpoint tc";
             $sql .= " LEFT JOIN ".MAIN_DB_PREFIX."checks5_checkpoint c ON c.rowid = tc.fk_checkpoint";
             $sql .= " LEFT JOIN ".MAIN_DB_PREFIX."checks5_category cat ON cat.rowid = c.fk_category";
@@ -463,10 +475,22 @@ if ($action == 'create') {
                 $i = 0;
                 while ($obj = $db->fetch_object($resql)) {
                     $i++;
-                    print '<tr class="oddeven">';
+                    
+                    // Add warning class for stopper checkpoints
+                    $row_class = 'oddeven';
+                    if ($obj->is_stopper) {
+                        $row_class .= ' warningbg';
+                    }
+                    
+                    print '<tr class="'.$row_class.'">';
                     print '<td class="center">'.$obj->position.'</td>';
                     print '<td>'.$obj->category_label.'</td>';
-                    print '<td>'.$obj->label.'</td>';
+                    print '<td>';
+                    print $obj->label;
+                    if ($obj->is_stopper) {
+                        print ' <span class="badge badge-status8" title="'.$langs->trans("StopperWarning").'">⚠️ STOPPER</span>';
+                    }
+                    print '</td>';
                     print '<td>'.$obj->description.'</td>';
                     print '<td class="center">';
                     
@@ -478,11 +502,30 @@ if ($action == 'create') {
                         $existing_comments = $object->answers[$obj->fk_checkpoint]['comments'];
                     }
                     
-                    // Display different input types based on answer_type
+                    // Display different input types based on answer_type and field_type
                     $readonly_attr = ($object->status > 0) ? ' readonly disabled' : '';
                     $disabled_attr = ($object->status > 0) ? ' disabled' : '';
                     
-                    if ($obj->answer_type == 'text') {
+                    // Handle large textarea field type
+                    if ($obj->field_type == 'textarea') {
+                        if ($object->status > 0) {
+                            print nl2br(dol_escape_htmltag($existing_answer));
+                        } else {
+                            print '<textarea name="answer_'.$obj->fk_checkpoint.'" rows="8" cols="60">'.$existing_answer.'</textarea>';
+                        }
+                    }
+                    // Handle file upload field type
+                    elseif ($obj->field_type == 'file_upload' || $obj->allow_file_upload) {
+                        if ($object->status > 0) {
+                            // Show uploaded files (TODO: implement file listing)
+                            print '<span class="opacitymedium">File upload (view only)</span>';
+                        } else {
+                            print '<input type="file" name="file_'.$obj->fk_checkpoint.'" accept="image/*,.pdf,.doc,.docx">';
+                            print '<br><small class="opacitymedium">Max 2MB per file</small>';
+                        }
+                    }
+                    // Standard text/number/boolean/select handling
+                    elseif ($obj->answer_type == 'text') {
                         // Text input for text answer type
                         print '<input type="text" name="answer_'.$obj->fk_checkpoint.'" value="'.dol_escape_htmltag($existing_answer).'" size="30"'.$readonly_attr.'>';
                     } elseif ($obj->answer_type == 'number') {
@@ -522,12 +565,41 @@ if ($action == 'create') {
                                 $pass_indicator = $obj_ans->is_pass ? ' ✓' : ' ✗';
                                 $answer_options[$obj_ans->answer_value] = $obj_ans->answer_label . $pass_indicator;
                             }
-                            if ($object->status > 0) {
-                                // Show as readonly text for locked protocols
-                                $selected_label = isset($answer_options[$existing_answer]) ? $answer_options[$existing_answer] : $existing_answer;
-                                print '<span class="badge badge-info">'.$selected_label.'</span>';
+                            
+                            // Handle multi-select
+                            if ($obj->allow_multiple_selection) {
+                                if ($object->status > 0) {
+                                    // Show selected values as badges
+                                    $selected_values = explode(',', $existing_answer);
+                                    foreach ($selected_values as $sel_val) {
+                                        $sel_val = trim($sel_val);
+                                        if (!empty($sel_val) && isset($answer_options[$sel_val])) {
+                                            print '<span class="badge badge-info" style="margin: 2px;">'.$answer_options[$sel_val].'</span> ';
+                                        }
+                                    }
+                                } else {
+                                    // Multiple select checkboxes
+                                    $selected_values = explode(',', $existing_answer);
+                                    print '<div style="max-height: 150px; overflow-y: auto; border: 1px solid #ddd; padding: 5px;">';
+                                    foreach ($answer_options as $opt_value => $opt_label) {
+                                        if (empty($opt_value)) continue;
+                                        $checked = in_array($opt_value, $selected_values) ? ' checked' : '';
+                                        print '<label style="display: block; margin: 2px 0;">';
+                                        print '<input type="checkbox" name="answer_'.$obj->fk_checkpoint.'[]" value="'.$opt_value.'"'.$checked.'> ';
+                                        print $opt_label;
+                                        print '</label>';
+                                    }
+                                    print '</div>';
+                                }
                             } else {
-                                print $form->selectarray('answer_'.$obj->fk_checkpoint, $answer_options, $existing_answer, 0);
+                                // Single select dropdown
+                                if ($object->status > 0) {
+                                    // Show as readonly text for locked protocols
+                                    $selected_label = isset($answer_options[$existing_answer]) ? $answer_options[$existing_answer] : $existing_answer;
+                                    print '<span class="badge badge-info">'.$selected_label.'</span>';
+                                } else {
+                                    print $form->selectarray('answer_'.$obj->fk_checkpoint, $answer_options, $existing_answer, 0);
+                                }
                             }
                         } else {
                             // Fallback to generic answers if no specific answers defined

@@ -145,6 +145,10 @@ if (empty($reshook)) {
             $object->options = GETPOST('options', 'alphanohtml');
             $object->is_mandatory = GETPOST('mandatory', 'int') ? GETPOST('mandatory', 'int') : 0; // Note: form sends 'mandatory'
             $object->allow_images = GETPOST('allow_images', 'int') ? GETPOST('allow_images', 'int') : 0;
+            $object->allow_multiple_selection = GETPOST('allow_multiple_selection', 'int') ? GETPOST('allow_multiple_selection', 'int') : 0;
+            $object->allow_file_upload = GETPOST('allow_file_upload', 'int') ? GETPOST('allow_file_upload', 'int') : 0;
+            $object->is_stopper = GETPOST('is_stopper', 'int') ? GETPOST('is_stopper', 'int') : 0;
+            $object->field_type = GETPOST('field_type', 'alpha');
             $object->active = GETPOST('active', 'int');
             
             // Validation
@@ -176,7 +180,11 @@ if (empty($reshook)) {
             $object->answer_type = GETPOST('type', 'alpha'); // Note: form sends 'type', we store as 'answer_type'
             $object->options = GETPOST('options', 'alphanohtml');
             $object->is_mandatory = GETPOST('mandatory', 'int') ? GETPOST('mandatory', 'int') : 0; // Note: form sends 'mandatory'
-            $object->allow_images = 0; // Default to 0 for new checkpoints
+            $object->allow_images = GETPOST('allow_images', 'int') ? GETPOST('allow_images', 'int') : 0;
+            $object->allow_multiple_selection = GETPOST('allow_multiple_selection', 'int') ? GETPOST('allow_multiple_selection', 'int') : 0;
+            $object->allow_file_upload = GETPOST('allow_file_upload', 'int') ? GETPOST('allow_file_upload', 'int') : 0;
+            $object->is_stopper = GETPOST('is_stopper', 'int') ? GETPOST('is_stopper', 'int') : 0;
+            $object->field_type = GETPOST('field_type', 'alpha');
             $object->active = 1;
             $object->fk_category = GETPOST('fk_category', 'int');
 
@@ -295,6 +303,35 @@ if ($action == 'create' && $user->rights->checks5->write) {
     print $form->selectarray('mandatory', array('0' => $langs->trans("No"), '1' => $langs->trans("Yes")), 1);
     print '</td></tr>';
 
+    // Field Type
+    print '<tr><td>'.$langs->trans("FieldType").'</td><td>';
+    print $form->selectarray('field_type', array(
+        'standard' => $langs->trans('Standard'),
+        'textarea' => $langs->trans('LargeTextarea'),
+        'multi_select' => $langs->trans('MultipleSelection'),
+        'file_upload' => $langs->trans('FileUpload')
+    ), GETPOST('field_type', 'alpha') ? GETPOST('field_type', 'alpha') : 'standard');
+    print ' <span class="opacitymedium">'.$langs->trans("FieldTypeHelp").'</span>';
+    print '</td></tr>';
+
+    // Allow Multiple Selection
+    print '<tr><td>'.$langs->trans("AllowMultipleSelection").'</td><td>';
+    print $form->selectarray('allow_multiple_selection', array('0' => $langs->trans("No"), '1' => $langs->trans("Yes")), GETPOST('allow_multiple_selection', 'int'));
+    print ' <span class="opacitymedium">'.$langs->trans("AllowMultipleSelectionHelp").'</span>';
+    print '</td></tr>';
+
+    // Allow File Upload
+    print '<tr><td>'.$langs->trans("AllowFileUpload").'</td><td>';
+    print $form->selectarray('allow_file_upload', array('0' => $langs->trans("No"), '1' => $langs->trans("Yes")), GETPOST('allow_file_upload', 'int'));
+    print ' <span class="opacitymedium">'.$langs->trans("AllowFileUploadHelp").'</span>';
+    print '</td></tr>';
+
+    // Is Stopper
+    print '<tr><td>'.$langs->trans("IsStopper").'</td><td>';
+    print $form->selectarray('is_stopper', array('0' => $langs->trans("No"), '1' => $langs->trans("Yes")), GETPOST('is_stopper', 'int'));
+    print ' <span class="opacitymedium">'.$langs->trans("IsStopperHelp").'</span>';
+    print '</td></tr>';
+
     // Position
     print '<tr><td>'.$langs->trans("Position").'</td><td>';
     print '<input class="flat" type="text" size="5" name="position" value="'.dol_escape_htmltag(GETPOST('position', 'int')).'">';
@@ -369,6 +406,35 @@ if ($action == 'edit' && $user->rights->checks5->write) {
     // Mandatory
     print '<tr><td>'.$langs->trans("Mandatory").'</td><td>';
     print $form->selectarray('mandatory', array('0' => $langs->trans("No"), '1' => $langs->trans("Yes")), $object->is_mandatory);
+    print '</td></tr>';
+
+    // Field Type
+    print '<tr><td>'.$langs->trans("FieldType").'</td><td>';
+    print $form->selectarray('field_type', array(
+        'standard' => $langs->trans('Standard'),
+        'textarea' => $langs->trans('LargeTextarea'),
+        'multi_select' => $langs->trans('MultipleSelection'),
+        'file_upload' => $langs->trans('FileUpload')
+    ), $object->field_type ? $object->field_type : 'standard');
+    print ' <span class="opacitymedium">'.$langs->trans("FieldTypeHelp").'</span>';
+    print '</td></tr>';
+
+    // Allow Multiple Selection
+    print '<tr><td>'.$langs->trans("AllowMultipleSelection").'</td><td>';
+    print $form->selectarray('allow_multiple_selection', array('0' => $langs->trans("No"), '1' => $langs->trans("Yes")), $object->allow_multiple_selection);
+    print ' <span class="opacitymedium">'.$langs->trans("AllowMultipleSelectionHelp").'</span>';
+    print '</td></tr>';
+
+    // Allow File Upload
+    print '<tr><td>'.$langs->trans("AllowFileUpload").'</td><td>';
+    print $form->selectarray('allow_file_upload', array('0' => $langs->trans("No"), '1' => $langs->trans("Yes")), $object->allow_file_upload);
+    print ' <span class="opacitymedium">'.$langs->trans("AllowFileUploadHelp").'</span>';
+    print '</td></tr>';
+
+    // Is Stopper
+    print '<tr><td>'.$langs->trans("IsStopper").'</td><td>';
+    print $form->selectarray('is_stopper', array('0' => $langs->trans("No"), '1' => $langs->trans("Yes")), $object->is_stopper);
+    print ' <span class="opacitymedium">'.$langs->trans("IsStopperHelp").'</span>';
     print '</td></tr>';
 
     // Position
@@ -453,6 +519,32 @@ if ($object->id > 0 && (empty($action) || ($action != 'edit' && $action != 'crea
     // Mandatory
     print '<tr><td>'.$langs->trans("Mandatory").'</td><td>';
     print $object->is_mandatory ? $langs->trans("Yes") : $langs->trans("No");
+    print '</td></tr>';
+
+    // Field Type
+    print '<tr><td>'.$langs->trans("FieldType").'</td><td>';
+    $field_types = array(
+        'standard' => $langs->trans('Standard'),
+        'textarea' => $langs->trans('LargeTextarea'),
+        'multi_select' => $langs->trans('MultipleSelection'),
+        'file_upload' => $langs->trans('FileUpload')
+    );
+    print isset($field_types[$object->field_type]) ? $field_types[$object->field_type] : $langs->trans('Standard');
+    print '</td></tr>';
+
+    // Allow Multiple Selection
+    print '<tr><td>'.$langs->trans("AllowMultipleSelection").'</td><td>';
+    print $object->allow_multiple_selection ? '<span class="badge badge-status4">'.$langs->trans("Yes").'</span>' : $langs->trans("No");
+    print '</td></tr>';
+
+    // Allow File Upload
+    print '<tr><td>'.$langs->trans("AllowFileUpload").'</td><td>';
+    print $object->allow_file_upload ? '<span class="badge badge-status4">'.$langs->trans("Yes").'</span>' : $langs->trans("No");
+    print '</td></tr>';
+
+    // Is Stopper
+    print '<tr><td>'.$langs->trans("IsStopper").'</td><td>';
+    print $object->is_stopper ? '<span class="badge badge-status8">⚠️ '.$langs->trans("Yes").'</span>' : $langs->trans("No");
     print '</td></tr>';
 
     // Position

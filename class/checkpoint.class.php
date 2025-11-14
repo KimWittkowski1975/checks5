@@ -78,6 +78,26 @@ class Checks5Checkpoint extends CommonObject
     public $allow_images;
 
     /**
+     * @var bool Allow multiple selection from list
+     */
+    public $allow_multiple_selection;
+
+    /**
+     * @var bool Allow file upload
+     */
+    public $allow_file_upload;
+
+    /**
+     * @var bool Mark as stopper (requires action)
+     */
+    public $is_stopper;
+
+    /**
+     * @var string Field type (standard, textarea, multi_select, file_upload)
+     */
+    public $field_type;
+
+    /**
      * @var int Status
      */
     public $active;
@@ -105,6 +125,10 @@ class Checks5Checkpoint extends CommonObject
             'position' => array('type'=>'integer', 'label'=>'Position', 'enabled'=>1, 'position'=>50, 'notnull'=>0, 'visible'=>1),
             'is_mandatory' => array('type'=>'tinyint(4)', 'label'=>'IsMandatory', 'enabled'=>1, 'position'=>60, 'notnull'=>0, 'visible'=>1, 'default'=>'0'),
             'allow_images' => array('type'=>'tinyint(4)', 'label'=>'AllowImages', 'enabled'=>1, 'position'=>70, 'notnull'=>0, 'visible'=>1, 'default'=>'0'),
+            'allow_multiple_selection' => array('type'=>'tinyint(4)', 'label'=>'AllowMultipleSelection', 'enabled'=>1, 'position'=>71, 'notnull'=>0, 'visible'=>1, 'default'=>'0'),
+            'allow_file_upload' => array('type'=>'tinyint(4)', 'label'=>'AllowFileUpload', 'enabled'=>1, 'position'=>72, 'notnull'=>0, 'visible'=>1, 'default'=>'0'),
+            'is_stopper' => array('type'=>'tinyint(4)', 'label'=>'IsStopper', 'enabled'=>1, 'position'=>73, 'notnull'=>0, 'visible'=>1, 'default'=>'0'),
+            'field_type' => array('type'=>'varchar(50)', 'label'=>'FieldType', 'enabled'=>1, 'position'=>74, 'notnull'=>0, 'visible'=>1, 'default'=>'standard'),
             'active' => array('type'=>'tinyint(4)', 'label'=>'Status', 'enabled'=>1, 'position'=>200, 'notnull'=>0, 'visible'=>1, 'default'=>'1'),
             'date_creation' => array('type'=>'datetime', 'label'=>'DateCreation', 'enabled'=>1, 'position'=>500, 'notnull'=>1, 'visible'=>-2),
             'tms' => array('type'=>'timestamp', 'label'=>'DateModification', 'enabled'=>1, 'position'=>501, 'notnull'=>0, 'visible'=>-2),
@@ -139,7 +163,7 @@ class Checks5Checkpoint extends CommonObject
         
         $sql = "INSERT INTO ".MAIN_DB_PREFIX.$this->table_element;
         $sql .= " (label, description, fk_category, answer_type, options, position, is_mandatory,";
-        $sql .= " allow_images, active, date_creation, fk_user_creat, entity)";
+        $sql .= " allow_images, allow_multiple_selection, allow_file_upload, is_stopper, field_type, active, date_creation, fk_user_creat, entity)";
         $sql .= " VALUES ('".$this->db->escape($this->label)."'";
         $sql .= ", ".($this->description ? "'".$this->db->escape($this->description)."'" : "null");
         $sql .= ", ".$this->fk_category;
@@ -148,6 +172,10 @@ class Checks5Checkpoint extends CommonObject
         $sql .= ", ".($this->position > 0 ? $this->position : "0");
         $sql .= ", ".($this->is_mandatory ? "1" : "0");
         $sql .= ", ".($this->allow_images ? "1" : "0");
+        $sql .= ", ".(!empty($this->allow_multiple_selection) ? "1" : "0");
+        $sql .= ", ".(!empty($this->allow_file_upload) ? "1" : "0");
+        $sql .= ", ".(!empty($this->is_stopper) ? "1" : "0");
+        $sql .= ", ".(!empty($this->field_type) ? "'".$this->db->escape($this->field_type)."'" : "'standard'");
         $sql .= ", ".($this->active ? "1" : "0");
         $sql .= ", '".$this->db->idate($this->date_creation)."'";
         $sql .= ", ".$this->fk_user_creat;
@@ -222,7 +250,8 @@ class Checks5Checkpoint extends CommonObject
         dol_syslog(get_class($this)."::fetchAll sortorder=".$sortorder.", sortfield=".$sortfield, LOG_DEBUG);
         
         $sql = "SELECT t.rowid, t.fk_category, t.label, t.description, t.answer_type,";
-        $sql .= " t.position, t.is_mandatory, t.allow_images, t.active,";
+        $sql .= " t.position, t.is_mandatory, t.allow_images, t.allow_multiple_selection,";
+        $sql .= " t.allow_file_upload, t.is_stopper, t.field_type, t.active,";
         $sql .= " t.date_creation, t.tms, t.fk_user_creat, c.label as category_label";
         $sql .= " FROM " . MAIN_DB_PREFIX . $this->table_element . " as t";
         $sql .= " LEFT JOIN " . MAIN_DB_PREFIX . "checks5_category as c ON t.fk_category = c.rowid";
@@ -271,6 +300,10 @@ class Checks5Checkpoint extends CommonObject
                 $checkpoint->position = $obj->position;
                 $checkpoint->is_mandatory = $obj->is_mandatory;
                 $checkpoint->allow_images = $obj->allow_images;
+                $checkpoint->allow_multiple_selection = $obj->allow_multiple_selection;
+                $checkpoint->allow_file_upload = $obj->allow_file_upload;
+                $checkpoint->is_stopper = $obj->is_stopper;
+                $checkpoint->field_type = $obj->field_type;
                 $checkpoint->active = $obj->active;
                 
                 $checkpoints[] = $checkpoint;
@@ -300,7 +333,7 @@ class Checks5Checkpoint extends CommonObject
 
         $checkpoints = array();
 
-        $sql = 'SELECT c.rowid, c.label, c.description, c.answer_type, c.fk_category, c.position, c.is_mandatory, c.allow_images, c.active';
+        $sql = 'SELECT c.rowid, c.label, c.description, c.answer_type, c.fk_category, c.position, c.is_mandatory, c.allow_images, c.allow_multiple_selection, c.allow_file_upload, c.is_stopper, c.field_type, c.active';
         $sql .= ' FROM '.MAIN_DB_PREFIX.'checks5_checkpoint as c';
         $sql .= ' INNER JOIN '.MAIN_DB_PREFIX.'checks5_template_checkpoint as tc ON c.rowid = tc.fk_checkpoint';
         $sql .= ' WHERE tc.fk_template = '.((int) $templateId);
@@ -334,6 +367,10 @@ class Checks5Checkpoint extends CommonObject
                 $checkpoint->position = $obj->position;
                 $checkpoint->is_mandatory = $obj->is_mandatory;
                 $checkpoint->allow_images = $obj->allow_images;
+                $checkpoint->allow_multiple_selection = $obj->allow_multiple_selection;
+                $checkpoint->allow_file_upload = $obj->allow_file_upload;
+                $checkpoint->is_stopper = $obj->is_stopper;
+                $checkpoint->field_type = $obj->field_type;
                 $checkpoint->active = $obj->active;
                 
                 $checkpoints[] = $checkpoint;

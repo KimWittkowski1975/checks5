@@ -183,3 +183,20 @@ Answer=Answer
 NA=N/A
 Yes=Yes
 No=No
+
+# New Checkpoint Features (v1.0.5)
+FieldType=Field Type
+FieldTypeHelp=Defines the type of input field for this checkpoint
+Standard=Standard
+LargeTextarea=Large Text Area
+MultipleSelection=Multiple Selection
+FileUpload=File Upload
+AllowMultipleSelection=Allow Multiple Selection
+AllowMultipleSelectionHelp=When enabled, users can select multiple options from the list
+AllowFileUpload=Allow File Upload
+AllowFileUploadHelp=When enabled, users can upload files for this checkpoint
+IsStopper=Mark as Stopper
+IsStopperHelp=When enabled, this checkpoint stops the workflow and requires action
+StopperRequired=⚠️ STOPPER: Action required
+StopperWarning=This checkpoint is marked as a stopper and requires special attention
+
