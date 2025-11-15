@@ -113,10 +113,10 @@ if (empty($protocols)) {
 }
 
 // Generate PDF
-require_once DOL_DOCUMENT_ROOT.'/includes/tecnickcom/tcpdf/tcpdf.php';
+require_once DOL_DOCUMENT_ROOT.'/includes/tcpdi/tcpdi.php';
 
-// Create new PDF document
-$pdf = new TCPDF('P', 'mm', 'A4', true, 'UTF-8', false);
+// Create new PDF document using TCPDI (supports PDF import)
+$pdf = new TCPDI(PDF_PAGE_ORIENTATION, PDF_UNIT, PDF_PAGE_FORMAT, true, 'UTF-8', false);
 
 // Set document information
 $pdf->SetCreator('Dolibarr Checks5 Module');
@@ -356,13 +356,35 @@ foreach ($protocols as $index => $protocol) {
                     }
                     // Embed PDF files as pages
                     elseif ($is_pdf) {
-                        // TCPDF doesn't support PDF import natively
-                        // Show info and link instead
-                        $pdf->SetFont('helvetica', '', 9);
-                        $pdf->Cell(0, 6, 'PDF File: '.$file_obj->filename.' ('.dol_print_size($file_obj->filesize).')', 0, 1);
-                        $pdf->SetFont('helvetica', 'I', 8);
-                        $pdf->Cell(0, 5, 'Note: PDF files cannot be embedded directly. Please view separately.', 0, 1);
-                        $pdf->Ln(3);
+                        // Use TCPDI to import PDF pages
+                        try {
+                            $pageCount = $pdf->setSourceFile($file_path);
+                            
+                            $pdf->SetFont('helvetica', 'I', 9);
+                            $pdf->Cell(0, 6, 'Importing '.$pageCount.' page(s) from PDF...', 0, 1);
+                            $pdf->Ln(3);
+                            
+                            // Import each page
+                            for ($page_no = 1; $page_no <= $pageCount; $page_no++) {
+                                $pdf->AddPage();
+                                
+                                // Import page as template
+                                $tplIdx = $pdf->importPage($page_no);
+                                
+                                // Use template (full page width, positioned at top)
+                                $pdf->useTemplate($tplIdx, 10, 10, 190);
+                                
+                                // Add footer with file info
+                                $pdf->SetY(-15);
+                                $pdf->SetFont('helvetica', 'I', 8);
+                                $pdf->Cell(0, 5, $file_obj->filename.' - Page '.$page_no.'/'.$pageCount, 0, 0, 'C');
+                            }
+                        } catch (Exception $e) {
+                            // If PDF import fails, show error message
+                            $pdf->SetFont('helvetica', 'I', 9);
+                            $pdf->Cell(0, 6, 'Error importing PDF: '.$e->getMessage(), 0, 1);
+                            dol_syslog("Checks5 - PDF import error: ".$e->getMessage(), LOG_WARNING);
+                        }
                     } else {
                         // For other file types, just show info
                         $pdf->SetFont('helvetica', 'I', 9);
@@ -437,8 +459,108 @@ foreach ($protocols as $index => $protocol) {
     $pdf->Cell(0, 6, $status_labels[$protocol->status], 0, 1);
 }
 
+// Annex Section - Collect all PDF files
+$pdf_files_for_annex = array();
+foreach ($protocols as $protocol) {
+    if (isset($selected_files[$protocol->rowid]) && !empty($selected_files[$protocol->rowid])) {
+        foreach ($selected_files[$protocol->rowid] as $file_id) {
+            // Get file info
+            $sql_file = "SELECT filename, filesize, filepath FROM ".MAIN_DB_PREFIX."checks5_protocol_files";
+            $sql_file .= " WHERE rowid = ".((int) $file_id);
+            $resql_file = $db->query($sql_file);
+            
+            if ($resql_file && $db->num_rows($resql_file) > 0) {
+                $file_obj = $db->fetch_object($resql_file);
+                $file_path = DOL_DATA_ROOT.'/checks5/protocols/'.$protocol->ref.'/'.$file_obj->filepath;
+                
+                if (file_exists($file_path)) {
+                    $file_ext = strtolower(pathinfo($file_obj->filename, PATHINFO_EXTENSION));
+                    
+                    // Collect only PDFs for annex
+                    if ($file_ext == 'pdf') {
+                        $pdf_files_for_annex[] = array(
+                            'protocol_ref' => $protocol->ref,
+                            'filename' => $file_obj->filename,
+                            'filepath' => $file_path,
+                            'filesize' => $file_obj->filesize
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Add Annex section if there are PDFs
+if (!empty($pdf_files_for_annex)) {
+    $pdf->AddPage();
+    $pdf->SetFont('helvetica', 'B', 18);
+    $pdf->Cell(0, 15, 'ANNEX', 0, 1, 'C');
+    $pdf->Ln(5);
+    
+    $pdf->SetFont('helvetica', '', 10);
+    $pdf->Cell(0, 6, 'Attached PDF Documents', 0, 1, 'C');
+    $pdf->Ln(10);
+    
+    // List of annexed PDFs
+    $pdf->SetFont('helvetica', 'B', 11);
+    $pdf->Cell(0, 6, 'List of Annexed Documents:', 0, 1);
+    $pdf->Ln(3);
+    
+    $pdf->SetFont('helvetica', '', 10);
+    foreach ($pdf_files_for_annex as $idx => $pdf_file) {
+        $pdf->Cell(10, 6, ($idx + 1).'.', 0, 0);
+        $pdf->Cell(0, 6, $pdf_file['filename'].' ('.$pdf_file['protocol_ref'].') - '.dol_print_size($pdf_file['filesize']), 0, 1);
+    }
+    
+    $pdf->Ln(10);
+    
+    // Import each PDF
+    foreach ($pdf_files_for_annex as $idx => $pdf_file) {
+        $pdf->SetFont('helvetica', 'B', 12);
+        $pdf->Cell(0, 8, 'Annex '.($idx + 1).': '.$pdf_file['filename'], 0, 1);
+        $pdf->SetFont('helvetica', 'I', 9);
+        $pdf->Cell(0, 5, 'From Protocol: '.$pdf_file['protocol_ref'], 0, 1);
+        $pdf->Ln(3);
+        
+        try {
+            $pageCount = $pdf->setSourceFile($pdf_file['filepath']);
+            
+            // Import each page of the PDF
+            for ($page_no = 1; $page_no <= $pageCount; $page_no++) {
+                $pdf->AddPage();
+                
+                // Import page as template
+                $tplIdx = $pdf->importPage($page_no);
+                
+                // Use template (full page)
+                $pdf->useTemplate($tplIdx, 10, 10, 190);
+                
+                // Add footer with annex info
+                $pdf->SetY(-15);
+                $pdf->SetFont('helvetica', 'I', 8);
+                $pdf->Cell(0, 5, 'Annex '.($idx + 1).': '.$pdf_file['filename'].' - Page '.$page_no.'/'.$pageCount, 0, 0, 'C');
+            }
+            
+            dol_syslog("Checks5 - Imported PDF annex: ".$pdf_file['filename']." (".$pageCount." pages)", LOG_DEBUG);
+            
+        } catch (Exception $e) {
+            // If import fails, add error page
+            $pdf->AddPage();
+            $pdf->SetFont('helvetica', 'B', 11);
+            $pdf->Cell(0, 8, 'Error importing PDF', 0, 1);
+            $pdf->SetFont('helvetica', '', 10);
+            $pdf->Cell(0, 6, 'File: '.$pdf_file['filename'], 0, 1);
+            $pdf->Cell(0, 6, 'Error: '.$e->getMessage(), 0, 1);
+            
+            dol_syslog("Checks5 - PDF import error: ".$pdf_file['filename']." - ".$e->getMessage(), LOG_ERR);
+        }
+    }
+}
+
 // Output PDF
 $filename = 'Combined_Report_'.$project->ref.'_'.dol_print_date(dol_now(), '%Y%m%d').'.pdf';
 $pdf->Output($filename, 'I'); // I = inline display
 
 exit;
+
