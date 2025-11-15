@@ -83,25 +83,60 @@ if ($action == 'confirm_delete' && $confirm == 'yes' && $user->admin) {
     
     $db->begin();
     
-    // First delete all checkpoint answers
-    $sql = "DELETE FROM ".MAIN_DB_PREFIX."checks5_protocol_answer WHERE fk_protocol = ".((int) $id);
-    $resql = $db->query($sql);
+    $delete_success = true;
     
-    if ($resql) {
-        // Then delete the protocol
+    // 1. Delete all uploaded files (physical files + database records)
+    $sql_files = "SELECT rowid, filepath FROM ".MAIN_DB_PREFIX."checks5_protocol_files WHERE fk_protocol = ".((int) $id);
+    $resql_files = $db->query($sql_files);
+    if ($resql_files && $db->num_rows($resql_files) > 0) {
+        while ($obj_file = $db->fetch_object($resql_files)) {
+            // Delete physical file
+            $file_path = DOL_DATA_ROOT.'/checks5/protocols/'.$object->ref.'/'.$obj_file->filepath;
+            if (file_exists($file_path)) {
+                @unlink($file_path);
+            }
+        }
+        // Delete all file records from database
+        $sql_del_files = "DELETE FROM ".MAIN_DB_PREFIX."checks5_protocol_files WHERE fk_protocol = ".((int) $id);
+        if (!$db->query($sql_del_files)) {
+            setEventMessages("Error deleting protocol files: ".$db->lasterror(), null, 'errors');
+            $delete_success = false;
+        }
+    }
+    
+    // 2. Delete all checkpoint answers
+    if ($delete_success) {
+        $sql = "DELETE FROM ".MAIN_DB_PREFIX."checks5_protocol_answer WHERE fk_protocol = ".((int) $id);
+        $resql = $db->query($sql);
+        
+        if (!$resql) {
+            setEventMessages("Error deleting protocol answers: ".$db->lasterror(), null, 'errors');
+            $delete_success = false;
+        }
+    }
+    
+    // 3. Delete the protocol itself
+    if ($delete_success) {
         $result = $object->delete($user);
         if ($result > 0) {
+            // Try to delete the protocol directory (if empty)
+            $protocol_dir = DOL_DATA_ROOT.'/checks5/protocols/'.$object->ref;
+            if (is_dir($protocol_dir)) {
+                @rmdir($protocol_dir); // Only removes if empty
+            }
+            
             $db->commit();
-            setEventMessages($langs->trans("RecordDeleted"), null, 'mesgs');
+            setEventMessages("Protocol deleted successfully (including all files and answers)", null, 'mesgs');
             header("Location: ".$_SERVER["PHP_SELF"]);
             exit;
         } else {
-            $db->rollback();
             setEventMessages($object->error, $object->errors, 'errors');
+            $delete_success = false;
         }
-    } else {
+    }
+    
+    if (!$delete_success) {
         $db->rollback();
-        setEventMessages("Error deleting protocol answers: ".$db->lasterror(), null, 'errors');
     }
 }
 
