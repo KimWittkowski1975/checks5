@@ -156,6 +156,40 @@ if (empty($reshook)) {
         }
     }
 
+    // Action to delete an uploaded file
+    if ($action == 'delete_file' && !empty($user->rights->checks5->write)) {
+        $file_id = GETPOST('file_id', 'int');
+        
+        if ($object->status != 0) {
+            setEventMessages("Cannot delete file from a validated or locked protocol", null, 'errors');
+        } else {
+            // Get file info
+            $sql_file = "SELECT filepath FROM ".MAIN_DB_PREFIX."checks5_protocol_files WHERE rowid = ".$file_id;
+            $resql_file = $db->query($sql_file);
+            if ($resql_file && $db->num_rows($resql_file) > 0) {
+                $obj_file = $db->fetch_object($resql_file);
+                
+                // Delete physical file
+                $file_path = DOL_DATA_ROOT.'/checks5/protocols/'.$object->ref.'/'.$obj_file->filepath;
+                if (file_exists($file_path)) {
+                    @unlink($file_path);
+                }
+                
+                // Delete database record
+                $sql_delete = "DELETE FROM ".MAIN_DB_PREFIX."checks5_protocol_files WHERE rowid = ".$file_id;
+                if ($db->query($sql_delete)) {
+                    setEventMessages("File deleted successfully", null, 'mesgs');
+                } else {
+                    setEventMessages("Error deleting file: ".$db->lasterror(), null, 'errors');
+                }
+            }
+        }
+        
+        // Redirect to same page
+        header("Location: ".$_SERVER["PHP_SELF"]."?id=".$id);
+        exit;
+    }
+
     // Action to save checkpoint answers
     if ($action == 'save_answers' && !empty($user->rights->checks5->write)) {
         // Check if protocol can be edited (only draft status)
@@ -213,6 +247,65 @@ if (empty($reshook)) {
                                 setEventMessages("Error inserting answer: ".$db->lasterror(), null, 'errors');
                                 $error++;
                             }
+                        }
+                    }
+                }
+            }
+            
+            // Process file uploads
+            if (!empty($_FILES)) {
+                require_once DOL_DOCUMENT_ROOT.'/core/lib/files.lib.php';
+                
+                // Create upload directory for this protocol
+                $upload_dir = DOL_DATA_ROOT.'/checks5/protocols/'.$object->ref;
+                if (!dol_is_dir($upload_dir)) {
+                    dol_mkdir($upload_dir);
+                }
+                
+                foreach ($_FILES as $key => $file_info) {
+                    if (strpos($key, 'file_') === 0 && $file_info['error'] == UPLOAD_ERR_OK) {
+                        $checkpoint_id = substr($key, 5); // Remove 'file_' prefix
+                        
+                        // Validate file size (max 2MB)
+                        $max_size = 2 * 1024 * 1024; // 2MB in bytes
+                        if ($file_info['size'] > $max_size) {
+                            setEventMessages("File too large: ".$file_info['name']." (max 2MB)", null, 'warnings');
+                            continue;
+                        }
+                        
+                        // Sanitize filename
+                        $original_filename = $file_info['name'];
+                        $safe_filename = dol_sanitizeFileName($original_filename);
+                        $unique_filename = dol_now().'_'.$safe_filename;
+                        $filepath = $upload_dir.'/'.$unique_filename;
+                        
+                        // Move uploaded file
+                        if (dol_move_uploaded_file($file_info['tmp_name'], $filepath, 1, 0, 0)) {
+                            // Save file info to database
+                            $sql_file = "INSERT INTO ".MAIN_DB_PREFIX."checks5_protocol_files";
+                            $sql_file .= " (fk_protocol, fk_checkpoint, filename, filesize, filepath, date_creation, fk_user_creat, entity)";
+                            $sql_file .= " VALUES (";
+                            $sql_file .= $object->rowid.", ";
+                            $sql_file .= ((int) $checkpoint_id).", ";
+                            $sql_file .= "'".$db->escape($original_filename)."', ";
+                            $sql_file .= $file_info['size'].", ";
+                            $sql_file .= "'".$db->escape($unique_filename)."', ";
+                            $sql_file .= "NOW(), ";
+                            $sql_file .= $user->id.", ";
+                            $sql_file .= $conf->entity;
+                            $sql_file .= ")";
+                            
+                            $result_file = $db->query($sql_file);
+                            if (!$result_file) {
+                                setEventMessages("Error saving file info: ".$db->lasterror(), null, 'errors');
+                                // Delete the uploaded file if database insert failed
+                                @unlink($filepath);
+                            } else {
+                                setEventMessages("File uploaded: ".$original_filename, null, 'mesgs');
+                            }
+                        } else {
+                            setEventMessages("Error uploading file: ".$original_filename, null, 'errors');
+                            $error++;
                         }
                     }
                 }
@@ -458,7 +551,7 @@ if ($action == 'create') {
                     print '</div><br>';
                 }
                 
-                print '<form method="POST" action="'.$_SERVER["PHP_SELF"].'?id='.$id.'">';
+                print '<form method="POST" action="'.$_SERVER["PHP_SELF"].'?id='.$id.'" enctype="multipart/form-data">';
                 print '<input type="hidden" name="token" value="'.newToken().'">';
                 print '<input type="hidden" name="action" value="save_answers">';
                 
@@ -516,10 +609,45 @@ if ($action == 'create') {
                     }
                     // Handle file upload field type
                     elseif ($obj->field_type == 'file_upload' || $obj->allow_file_upload) {
-                        if ($object->status > 0) {
-                            // Show uploaded files (TODO: implement file listing)
-                            print '<span class="opacitymedium">File upload (view only)</span>';
-                        } else {
+                        // Get uploaded files for this checkpoint
+                        $sql_files = "SELECT rowid, filename, filesize, filepath, date_creation FROM ".MAIN_DB_PREFIX."checks5_protocol_files";
+                        $sql_files .= " WHERE fk_protocol = ".$object->rowid." AND fk_checkpoint = ".$obj->fk_checkpoint;
+                        $sql_files .= " ORDER BY date_creation DESC";
+                        $resql_files = $db->query($sql_files);
+                        
+                        if ($resql_files && $db->num_rows($resql_files) > 0) {
+                            // Show uploaded files
+                            print '<div class="uploaded-files">';
+                            while ($file_obj = $db->fetch_object($resql_files)) {
+                                print '<div class="file-item">';
+                                print img_picto('', 'pdf', 'class="paddingright"');
+                                
+                                // File download link
+                                $file_path = DOL_DATA_ROOT.'/checks5/protocols/'.$object->ref.'/'.$file_obj->filepath;
+                                if (file_exists($file_path)) {
+                                    print '<a href="'.DOL_URL_ROOT.'/document.php?modulepart=checks5&file=protocols/'.$object->ref.'/'.$file_obj->filepath.'" target="_blank">';
+                                    print $file_obj->filename;
+                                    print '</a>';
+                                } else {
+                                    print '<span class="opacitymedium">'.$file_obj->filename.' (file missing)</span>';
+                                }
+                                
+                                print ' <span class="opacitymedium">('.dol_print_size($file_obj->filesize).')</span>';
+                                
+                                // Delete button (only if not finalized)
+                                if ($object->status == 0) {
+                                    print ' <a href="'.$_SERVER["PHP_SELF"].'?id='.$id.'&action=delete_file&file_id='.$file_obj->rowid.'&token='.newToken().'" class="reposition">';
+                                    print img_picto($langs->trans("Delete"), 'delete', 'class="paddingleft"');
+                                    print '</a>';
+                                }
+                                
+                                print '</div>';
+                            }
+                            print '</div>';
+                        }
+                        
+                        // Upload new file (only if not finalized)
+                        if ($object->status == 0) {
                             print '<input type="file" name="file_'.$obj->fk_checkpoint.'" accept="image/*,.pdf,.doc,.docx">';
                             print '<br><small class="opacitymedium">Max 2MB per file</small>';
                         }
