@@ -258,11 +258,18 @@ if (empty($reshook)) {
                 
                 // Create upload directory for this protocol
                 $upload_dir = DOL_DATA_ROOT.'/checks5/protocols/'.$object->ref;
+                dol_syslog("Checks5 Protocol - Upload directory: ".$upload_dir, LOG_DEBUG);
+                
                 if (!dol_is_dir($upload_dir)) {
-                    dol_mkdir($upload_dir);
+                    $result_mkdir = dol_mkdir($upload_dir);
+                    dol_syslog("Checks5 Protocol - Created upload directory: ".$upload_dir." (result: ".$result_mkdir.")", LOG_DEBUG);
                 }
                 
+                dol_syslog("Checks5 Protocol - Processing files: ".count($_FILES)." files in \$_FILES", LOG_DEBUG);
+                
                 foreach ($_FILES as $key => $file_info) {
+                    dol_syslog("Checks5 Protocol - File key: ".$key.", error: ".$file_info['error'].", size: ".$file_info['size'], LOG_DEBUG);
+                    
                     if (strpos($key, 'file_') === 0 && $file_info['error'] == UPLOAD_ERR_OK) {
                         $checkpoint_id = substr($key, 5); // Remove 'file_' prefix
                         
@@ -279,8 +286,12 @@ if (empty($reshook)) {
                         $unique_filename = dol_now().'_'.$safe_filename;
                         $filepath = $upload_dir.'/'.$unique_filename;
                         
+                        dol_syslog("Checks5 Protocol - Attempting upload: ".$original_filename." -> ".$filepath, LOG_DEBUG);
+                        
                         // Move uploaded file
                         if (dol_move_uploaded_file($file_info['tmp_name'], $filepath, 1, 0, 0)) {
+                            dol_syslog("Checks5 Protocol - File uploaded successfully: ".$filepath, LOG_DEBUG);
+                            
                             // Save file info to database
                             $sql_file = "INSERT INTO ".MAIN_DB_PREFIX."checks5_protocol_files";
                             $sql_file .= " (fk_protocol, fk_checkpoint, filename, filesize, filepath, date_creation, fk_user_creat, entity)";
@@ -298,17 +309,36 @@ if (empty($reshook)) {
                             $result_file = $db->query($sql_file);
                             if (!$result_file) {
                                 setEventMessages("Error saving file info: ".$db->lasterror(), null, 'errors');
+                                dol_syslog("Checks5 Protocol - DB error: ".$db->lasterror(), LOG_ERR);
                                 // Delete the uploaded file if database insert failed
                                 @unlink($filepath);
                             } else {
                                 setEventMessages("File uploaded: ".$original_filename, null, 'mesgs');
+                                dol_syslog("Checks5 Protocol - File saved to DB: ".$original_filename, LOG_DEBUG);
                             }
                         } else {
                             setEventMessages("Error uploading file: ".$original_filename, null, 'errors');
+                            dol_syslog("Checks5 Protocol - Upload failed: ".$original_filename, LOG_ERR);
                             $error++;
                         }
+                    } elseif (strpos($key, 'file_') === 0 && $file_info['error'] != UPLOAD_ERR_OK && $file_info['error'] != UPLOAD_ERR_NO_FILE) {
+                        // Log upload errors (but ignore "no file" which is normal)
+                        $error_msg = "Upload error for ".$key.": ";
+                        switch($file_info['error']) {
+                            case UPLOAD_ERR_INI_SIZE: $error_msg .= "File exceeds upload_max_filesize"; break;
+                            case UPLOAD_ERR_FORM_SIZE: $error_msg .= "File exceeds MAX_FILE_SIZE"; break;
+                            case UPLOAD_ERR_PARTIAL: $error_msg .= "File partially uploaded"; break;
+                            case UPLOAD_ERR_NO_TMP_DIR: $error_msg .= "Missing temporary folder"; break;
+                            case UPLOAD_ERR_CANT_WRITE: $error_msg .= "Failed to write to disk"; break;
+                            case UPLOAD_ERR_EXTENSION: $error_msg .= "PHP extension stopped upload"; break;
+                            default: $error_msg .= "Unknown error (".$file_info['error'].")"; break;
+                        }
+                        dol_syslog("Checks5 Protocol - ".$error_msg, LOG_WARNING);
+                        setEventMessages($error_msg, null, 'warnings');
                     }
                 }
+            } else {
+                dol_syslog("Checks5 Protocol - No files in \$_FILES array", LOG_DEBUG);
             }
             
             if (!$error) {
