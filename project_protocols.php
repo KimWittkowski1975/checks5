@@ -68,17 +68,19 @@ if ($action == 'generate_report' && !empty($toselect)) {
     // Build URL
     $url = dol_buildpath('/custom/checks5/protocol_combined_report.php', 1).'?project_id='.$id.'&protocol_ids='.$order_string;
     
-    // Add selected files if any
-    $selected_files = array();
+    // Add selected files as separate parameters (not JSON to avoid security filter)
+    $file_params = array();
     foreach ($_POST as $key => $value) {
         if (strpos($key, 'files_') === 0 && is_array($value)) {
             $protocol_id = substr($key, 6); // Remove 'files_' prefix
-            $selected_files[$protocol_id] = $value;
+            foreach ($value as $file_id) {
+                $file_params[] = 'pf_'.$protocol_id.'_'.$file_id.'=1';
+            }
         }
     }
     
-    if (!empty($selected_files)) {
-        $url .= '&files='.urlencode(json_encode($selected_files));
+    if (!empty($file_params)) {
+        $url .= '&'.implode('&', $file_params);
     }
     
     // Redirect to combined report generation
@@ -421,24 +423,15 @@ $(document).ready(function() {
     $("#generate-report-btn").on("click", function() {
         var order = $("#protocol-order-field").val();
         if (order) {
-            // Collect selected files
-            var selectedFiles = {};
+            // Build URL with protocol IDs
+            var url = "'.DOL_URL_ROOT.'/custom/checks5/protocol_combined_report.php?project_id='.$id.'&protocol_ids=" + order;
+            
+            // Add selected files as individual parameters (not JSON to avoid security filter)
             $(".file-checkbox:checked").each(function() {
                 var protocolId = $(this).data("protocol");
                 var fileId = $(this).val();
-                if (!selectedFiles[protocolId]) {
-                    selectedFiles[protocolId] = [];
-                }
-                selectedFiles[protocolId].push(fileId);
+                url += "&pf_" + protocolId + "_" + fileId + "=1";
             });
-            
-            // Build URL with files parameter
-            var url = "'.DOL_URL_ROOT.'/custom/checks5/protocol_combined_report.php?project_id='.$id.'&protocol_ids=" + order;
-            
-            // Add file IDs to URL
-            if (Object.keys(selectedFiles).length > 0) {
-                url += "&files=" + encodeURIComponent(JSON.stringify(selectedFiles));
-            }
             
             window.location.href = url;
         }

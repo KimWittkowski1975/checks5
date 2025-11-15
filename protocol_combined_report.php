@@ -29,14 +29,21 @@ $langs->loadLangs(array("checks5@checks5", "projects"));
 // Get parameters
 $project_id = GETPOST('project_id', 'int');
 $protocol_ids_string = GETPOST('protocol_ids', 'alpha');
-$files_json = GETPOST('files', 'alpha'); // JSON string with selected files
 
-// Parse selected files
+// Parse selected files from URL parameters (format: pf_PROTOCOLID_FILEID=1)
 $selected_files = array();
-if ($files_json) {
-    $selected_files = json_decode($files_json, true);
-    if (!is_array($selected_files)) {
-        $selected_files = array();
+foreach ($_GET as $key => $value) {
+    if (strpos($key, 'pf_') === 0 && $value == '1') {
+        // Extract protocol_id and file_id from key (e.g., pf_9_123 -> protocol 9, file 123)
+        $parts = explode('_', substr($key, 3)); // Remove 'pf_' prefix
+        if (count($parts) == 2) {
+            $protocol_id = (int)$parts[0];
+            $file_id = (int)$parts[1];
+            if (!isset($selected_files[$protocol_id])) {
+                $selected_files[$protocol_id] = array();
+            }
+            $selected_files[$protocol_id][] = $file_id;
+        }
     }
 }
 
