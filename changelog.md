@@ -76,17 +76,31 @@
   - Automatische Skalierung (max 170mm breit, 200mm hoch)
   - Seitenumbruch bei Bedarf
   - Hohe Auflösung (300 DPI)
-- **PDFs**: Info-Text mit Dateiname und Größe
-  - TCPDF kann PDFs nicht einbetten (Limitation)
-  - Hinweis für separate Ansicht
+- **PDFs**: Vollständig eingebettet als ANNEX
+  - ✅ TCPDI-Integration (TCPDF + PDF Import)
+  - ✅ Alle Seiten werden importiert
+  - ✅ Originales PDF-Layout bleibt erhalten
+  - ✅ Professionelle Annex-Struktur am Ende des Reports
+  - Format: "Annex 1: filename.pdf (Protocol: PROT0001)"
 - **Andere Formate**: Nur Anzeige, kein Embedding
 
+#### Report-Struktur:
+1. **Protokoll-Seiten**: Jedes Protokoll mit Checkpoints und Antworten
+2. **Attached Files (pro Protokoll)**: Eingebettete Bilder
+3. **Summary**: Übersicht aller Protokolle
+4. **ANNEX**: Alle PDF-Dateien als separate Sektion
+   - Liste der angehängten PDFs
+   - Jedes PDF vollständig importiert
+   - Footer: "Annex X: filename.pdf - Page Y/Z"
+
 #### Report-Features:
-- ✅ Abschnitt "Attached Files" nach jedem Protokoll
-- ✅ Dateiname als Überschrift mit 📎-Icon
+- ✅ Abschnitt "Attached Files" für Bilder (nach jedem Protokoll)
 - ✅ Bilder in Originalgröße (skaliert)
+- ✅ **NEU: ANNEX-Bereich für PDFs am Ende**
+- ✅ **NEU: Vollständiger PDF-Import (alle Seiten)**
 - ✅ Mehrere Dateien pro Protokoll möglich
 - ✅ Flexible Auswahl welche Dateien inkludiert werden
+- ✅ Exception-Handling für fehlerhafte PDFs
 
 ---
 
