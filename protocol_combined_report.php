@@ -113,6 +113,8 @@ if (empty($protocols)) {
 }
 
 // Generate PDF
+// Load TCPDF first (TCPDI extends TCPDF)
+require_once DOL_DOCUMENT_ROOT.'/includes/tecnickcom/tcpdf/tcpdf.php';
 require_once DOL_DOCUMENT_ROOT.'/includes/tcpdi/tcpdi.php';
 
 // Create new PDF document using TCPDI (supports PDF import)
