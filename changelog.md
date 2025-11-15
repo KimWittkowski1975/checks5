@@ -61,6 +61,33 @@
 - Troubleshooting-Guide
 - Backup/Restore Hinweise
 
+### 📊 Combined Report: Datei-Integration
+
+#### Projekt-Protokoll-Übersicht erweitert:
+- **Neue Spalte "Attached Files"** zeigt alle hochgeladenen Dateien
+- **Badge mit Datei-Anzahl** für schnellen Überblick
+- **Checkboxen für Dateien**: Auswahl welche Dateien in Combined Report
+- **Nur Bilder und PDFs** auswählbar (andere Formate nur Info)
+- **Download-Links** für jede Datei
+- **Dateigrößen-Anzeige** formatiert
+
+#### Datei-Typen im Report:
+- **Bilder** (jpg, png, gif, bmp): Werden direkt eingebettet
+  - Automatische Skalierung (max 170mm breit, 200mm hoch)
+  - Seitenumbruch bei Bedarf
+  - Hohe Auflösung (300 DPI)
+- **PDFs**: Info-Text mit Dateiname und Größe
+  - TCPDF kann PDFs nicht einbetten (Limitation)
+  - Hinweis für separate Ansicht
+- **Andere Formate**: Nur Anzeige, kein Embedding
+
+#### Report-Features:
+- ✅ Abschnitt "Attached Files" nach jedem Protokoll
+- ✅ Dateiname als Überschrift mit 📎-Icon
+- ✅ Bilder in Originalgröße (skaliert)
+- ✅ Mehrere Dateien pro Protokoll möglich
+- ✅ Flexible Auswahl welche Dateien inkludiert werden
+
 ---
 
 ## Version 1.0.5 (14.11.2025)
