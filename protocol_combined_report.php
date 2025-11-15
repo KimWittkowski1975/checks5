@@ -29,6 +29,16 @@ $langs->loadLangs(array("checks5@checks5", "projects"));
 // Get parameters
 $project_id = GETPOST('project_id', 'int');
 $protocol_ids_string = GETPOST('protocol_ids', 'alpha');
+$files_json = GETPOST('files', 'alpha'); // JSON string with selected files
+
+// Parse selected files
+$selected_files = array();
+if ($files_json) {
+    $selected_files = json_decode($files_json, true);
+    if (!is_array($selected_files)) {
+        $selected_files = array();
+    }
+}
 
 // Security check
 $socid = 0;
@@ -286,6 +296,76 @@ foreach ($protocols as $index => $protocol) {
     } else {
         $pdf->SetFont('helvetica', 'I', 10);
         $pdf->Cell(0, 7, $langs->trans('NoCheckpointsInTemplate'), 0, 1, 'C');
+    }
+    
+    $pdf->Ln(10);
+    
+    // Attached files section (if files were selected for this protocol)
+    if (isset($selected_files[$protocol->rowid]) && !empty($selected_files[$protocol->rowid])) {
+        $pdf->SetFont('helvetica', 'B', 11);
+        $pdf->Cell(0, 6, $langs->trans('AttachedFiles'), 0, 1);
+        $pdf->Ln(3);
+        
+        foreach ($selected_files[$protocol->rowid] as $file_id) {
+            // Get file info from database
+            $sql_file = "SELECT filename, filesize, filepath FROM ".MAIN_DB_PREFIX."checks5_protocol_files";
+            $sql_file .= " WHERE rowid = ".((int) $file_id);
+            $resql_file = $db->query($sql_file);
+            
+            if ($resql_file && $db->num_rows($resql_file) > 0) {
+                $file_obj = $db->fetch_object($resql_file);
+                $file_path = DOL_DATA_ROOT.'/checks5/protocols/'.$protocol->ref.'/'.$file_obj->filepath;
+                
+                if (file_exists($file_path)) {
+                    $file_ext = strtolower(pathinfo($file_obj->filename, PATHINFO_EXTENSION));
+                    $is_image = in_array($file_ext, array('jpg', 'jpeg', 'png', 'gif', 'bmp'));
+                    $is_pdf = ($file_ext == 'pdf');
+                    
+                    // Add filename
+                    $pdf->SetFont('helvetica', 'B', 10);
+                    $pdf->Cell(0, 6, '📎 '.$file_obj->filename, 0, 1);
+                    $pdf->Ln(2);
+                    
+                    // Embed image files directly
+                    if ($is_image) {
+                        // Get image dimensions
+                        list($orig_width, $orig_height) = getimagesize($file_path);
+                        
+                        // Calculate scaled dimensions (max width: 170mm, max height: 200mm)
+                        $max_width = 170;
+                        $max_height = 200;
+                        $scale = min($max_width / $orig_width, $max_height / $orig_height, 1);
+                        $width = $orig_width * $scale;
+                        $height = $orig_height * $scale;
+                        
+                        // Check if we need a new page
+                        if ($pdf->GetY() + $height > 270) {
+                            $pdf->AddPage();
+                        }
+                        
+                        // Add image
+                        $pdf->Image($file_path, $pdf->GetX() + 10, $pdf->GetY(), $width, $height, '', '', '', false, 300, '', false, false, 0);
+                        $pdf->Ln($height + 5);
+                    }
+                    // Embed PDF files as pages
+                    elseif ($is_pdf) {
+                        // TCPDF doesn't support PDF import natively
+                        // Show info and link instead
+                        $pdf->SetFont('helvetica', '', 9);
+                        $pdf->Cell(0, 6, 'PDF File: '.$file_obj->filename.' ('.dol_print_size($file_obj->filesize).')', 0, 1);
+                        $pdf->SetFont('helvetica', 'I', 8);
+                        $pdf->Cell(0, 5, 'Note: PDF files cannot be embedded directly. Please view separately.', 0, 1);
+                        $pdf->Ln(3);
+                    } else {
+                        // For other file types, just show info
+                        $pdf->SetFont('helvetica', 'I', 9);
+                        $pdf->Cell(0, 6, 'File type not supported for embedding: '.$file_ext, 0, 1);
+                    }
+                    
+                    $pdf->Ln(5);
+                }
+            }
+        }
     }
     
     $pdf->Ln(10);

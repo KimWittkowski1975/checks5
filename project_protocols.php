@@ -65,8 +65,24 @@ if ($action == 'generate_report' && !empty($toselect)) {
     // Get order from hidden field
     $order_string = $protocol_order ? $protocol_order : implode(',', $toselect);
     
+    // Build URL
+    $url = dol_buildpath('/custom/checks5/protocol_combined_report.php', 1).'?project_id='.$id.'&protocol_ids='.$order_string;
+    
+    // Add selected files if any
+    $selected_files = array();
+    foreach ($_POST as $key => $value) {
+        if (strpos($key, 'files_') === 0 && is_array($value)) {
+            $protocol_id = substr($key, 6); // Remove 'files_' prefix
+            $selected_files[$protocol_id] = $value;
+        }
+    }
+    
+    if (!empty($selected_files)) {
+        $url .= '&files='.urlencode(json_encode($selected_files));
+    }
+    
     // Redirect to combined report generation
-    header("Location: ".dol_buildpath('/custom/checks5/protocol_combined_report.php', 1).'?project_id='.$id.'&protocol_ids='.$order_string);
+    header("Location: ".$url);
     exit;
 }
 
@@ -182,6 +198,7 @@ print '<th>'.$langs->trans("Template").'</th>';
 print '<th>'.$langs->trans("SerialNumber").'</th>';
 print '<th class="center">'.$langs->trans("Date").'</th>';
 print '<th class="center">'.$langs->trans("Status").'</th>';
+print '<th>'.$langs->trans("AttachedFiles").'</th>';
 print '<th class="center">'.$langs->trans("Actions").'</th>';
 print "</tr>\n";
 
@@ -237,6 +254,54 @@ if ($num > 0) {
         print '<span class="'.$status_class.'">'.$status_label.'</span>';
         print '</td>';
 
+        // Attached Files
+        print '<td>';
+        // Get files for this protocol
+        $sql_files = "SELECT rowid, filename, filesize, filepath, fk_checkpoint FROM ".MAIN_DB_PREFIX."checks5_protocol_files";
+        $sql_files .= " WHERE fk_protocol = ".$obj->rowid;
+        $sql_files .= " ORDER BY date_creation";
+        $resql_files = $db->query($sql_files);
+        
+        if ($resql_files && $db->num_rows($resql_files) > 0) {
+            $file_count = $db->num_rows($resql_files);
+            print '<span class="badge badge-info" title="'.$file_count.' file(s) attached">';
+            print '<span class="fa fa-paperclip"></span> '.$file_count;
+            print '</span>';
+            
+            // Show file list with checkboxes
+            print '<div style="margin-top: 5px; font-size: 0.9em;">';
+            while ($file_obj = $db->fetch_object($resql_files)) {
+                $file_ext = strtolower(pathinfo($file_obj->filename, PATHINFO_EXTENSION));
+                $is_image = in_array($file_ext, array('jpg', 'jpeg', 'png', 'gif', 'bmp'));
+                $is_pdf = ($file_ext == 'pdf');
+                
+                // Only show checkbox for images and PDFs (can be included in report)
+                if ($is_image || $is_pdf) {
+                    print '<div style="margin: 2px 0;">';
+                    print '<input type="checkbox" class="file-checkbox" name="files_'.$obj->rowid.'[]" value="'.$file_obj->rowid.'" data-protocol="'.$obj->rowid.'">';
+                    print ' ';
+                    print '<span class="fa fa-'.($is_image ? 'image' : 'file-pdf-o').'"></span> ';
+                    print '<a href="'.DOL_URL_ROOT.'/document.php?modulepart=checks5&file=protocols/'.$obj->ref.'/'.$file_obj->filepath.'" target="_blank" title="'.dol_escape_htmltag($file_obj->filename).'">';
+                    $display_name = strlen($file_obj->filename) > 25 ? substr($file_obj->filename, 0, 22).'...' : $file_obj->filename;
+                    print dol_escape_htmltag($display_name);
+                    print '</a>';
+                    print ' <span class="opacitymedium">('.dol_print_size($file_obj->filesize).')</span>';
+                    print '</div>';
+                } else {
+                    // Non-includable files (just show as info)
+                    print '<div style="margin: 2px 0; opacity: 0.5;">';
+                    print '<span class="fa fa-file-o"></span> ';
+                    print dol_escape_htmltag($file_obj->filename);
+                    print ' <span class="opacitymedium">('.dol_print_size($file_obj->filesize).')</span>';
+                    print '</div>';
+                }
+            }
+            print '</div>';
+        } else {
+            print '<span class="opacitymedium">-</span>';
+        }
+        print '</td>';
+
         // Actions
         print '<td class="center">';
         print '<a href="'.DOL_URL_ROOT.'/custom/checks5/protocol_card.php?id='.$obj->rowid.'">';
@@ -254,14 +319,14 @@ if ($num > 0) {
     
     // Mass action buttons
     if ($num > 1) {
-        print '<tr><td colspan="7" class="center" style="padding: 15px;">';
+        print '<tr><td colspan="8" class="center" style="padding: 15px;">';
         print '<button type="submit" name="massaction" value="generate_report" class="button">';
         print '<span class="fa fa-file-pdf-o"></span> '.$langs->trans("GenerateCombinedReport");
         print '</button>';
         print '</td></tr>';
     }
 } else {
-    print '<tr><td colspan="7"><span class="opacitymedium">'.$langs->trans("NoProtocolsForThisProject").'</span></td></tr>';
+    print '<tr><td colspan="8"><span class="opacitymedium">'.$langs->trans("NoProtocolsForThisProject").'</span></td></tr>';
 }
 
 print '</table>';
@@ -356,7 +421,26 @@ $(document).ready(function() {
     $("#generate-report-btn").on("click", function() {
         var order = $("#protocol-order-field").val();
         if (order) {
-            window.location.href = "'.DOL_URL_ROOT.'/custom/checks5/protocol_combined_report.php?project_id='.$id.'&protocol_ids=" + order;
+            // Collect selected files
+            var selectedFiles = {};
+            $(".file-checkbox:checked").each(function() {
+                var protocolId = $(this).data("protocol");
+                var fileId = $(this).val();
+                if (!selectedFiles[protocolId]) {
+                    selectedFiles[protocolId] = [];
+                }
+                selectedFiles[protocolId].push(fileId);
+            });
+            
+            // Build URL with files parameter
+            var url = "'.DOL_URL_ROOT.'/custom/checks5/protocol_combined_report.php?project_id='.$id.'&protocol_ids=" + order;
+            
+            // Add file IDs to URL
+            if (Object.keys(selectedFiles).length > 0) {
+                url += "&files=" + encodeURIComponent(JSON.stringify(selectedFiles));
+            }
+            
+            window.location.href = url;
         }
     });
     
