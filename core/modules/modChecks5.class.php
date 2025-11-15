@@ -231,12 +231,37 @@ class modChecks5 extends DolibarrModules
      */
     public function init($options = '')
     {
+        global $conf;
+        
         $sql = array();
 
         // Permissions
         $this->remove($options);
 
         $result = $this->_load_tables('/checks5/sql/');
+        
+        if ($result >= 0) {
+            // Create necessary directories for file uploads
+            require_once DOL_DOCUMENT_ROOT.'/core/lib/files.lib.php';
+            
+            $upload_dir = DOL_DATA_ROOT.'/checks5';
+            if (!dol_is_dir($upload_dir)) {
+                dol_mkdir($upload_dir);
+            }
+            
+            $protocols_dir = DOL_DATA_ROOT.'/checks5/protocols';
+            if (!dol_is_dir($protocols_dir)) {
+                dol_mkdir($protocols_dir);
+            }
+            
+            // Set proper permissions
+            if (is_dir($upload_dir)) {
+                @chmod($upload_dir, 0755);
+            }
+            if (is_dir($protocols_dir)) {
+                @chmod($protocols_dir, 0755);
+            }
+        }
 
         return $this->_init($sql, $options);
     }
