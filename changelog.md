@@ -20,6 +20,25 @@
 - Automatisches Verzeichnis-Anlegen bei Bedarf
 - Datei-Validierung: Größe, Typ, Fehlerbehandlung
 
+### 🔧 Admin-Bereich: Erweiterte Lösch-Funktionalität
+
+#### Admin kann ALLE Protokolle löschen:
+- **Unterschied zu User-Seite**: Admin kann auch finalisierte Protokolle löschen
+- **User-Seite** (`protocol_card.php`): Nur Draft-Protokolle (Status = 0)
+- **Admin-Seite** (`protocol_admin.php`): ALLE Status (Draft, Validated, Locked)
+
+#### Erweiterte Lösch-Logik:
+1. **Hochgeladene Dateien**: Löscht physische Dateien + DB-Einträge
+2. **Checkpoint-Antworten**: Löscht alle Antworten des Protokolls
+3. **Protokoll**: Löscht das Protokoll selbst
+4. **Verzeichnis-Cleanup**: Entfernt leere Protokoll-Ordner
+
+#### Sicherheit:
+- ✅ Nur für Admins verfügbar (`$user->admin`)
+- ✅ Transaktions-Sicherheit mit Rollback
+- ✅ Warnung bei Löschen finalisierter Protokolle
+- ✅ Detaillierte Erfolgsmeldungen
+
 ---
 
 ## Version 1.0.5 (14.11.2025)
