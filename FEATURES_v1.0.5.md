@@ -33,27 +33,60 @@ Ermöglicht die Auswahl mehrerer Optionen aus einer vordefinierten Liste.
 ## 2. 📎 Datei-Upload pro Checkpoint
 
 ### Beschreibung
-Ermöglicht das Hochladen von Dateien (Fotos, PDFs, Dokumente) direkt bei einem Checkpoint.
+Ermöglicht das Hochladen von Dateien (Bilder, PDFs, Dokumente) direkt bei einem Checkpoint.
 
 ### Konfiguration
-1. Checkpoint erstellen (beliebiger Type)
+1. Checkpoint erstellen
 2. **"Allow File Upload"** auf **"Yes"** setzen
 3. Checkpoint speichern
 
-### Verwendung beim Ausfüllen
-- File-Upload-Feld erscheint in der Antwort-Spalte
-- Unterstützte Formate: Bilder, PDFs, Office-Dokumente
-- Max. Dateigröße: 2MB pro Datei
-- Dateien werden mit dem Protokoll verknüpft
+### Upload-Funktion
+- **Unterstützte Formate**: Bilder (jpg, png, gif), PDFs, Office-Dokumente (doc, docx)
+- **Maximale Dateigröße**: 2MB pro Datei
+- **Speicherort**: `DOL_DATA_ROOT/checks5/protocols/{protocol_ref}/`
+- **Eindeutige Dateinamen**: Automatisches Timestamp-Prefix
+- **Validierung**: Dateigröße, Sanitierung, Fehlerbehandlung
 
-### Beispiel-Anwendung
-- Foto von Schäden hochladen
-- Messprotokoll als PDF anhängen
-- Unterschriebene Freigabe hochladen
-- Technische Zeichnung beifügen
+### Darstellung beim Ausfüllen
+- File-Upload-Feld unter dem Checkpoint
+- Hinweis "Max 2MB per file"
+- Nur bei Draft-Protokollen editierbar
 
-### Status
-⚠️ **Hinweis**: Aktuell Frontend-Integration. Backend-Speicherung folgt in v1.0.6.
+### Anzeige hochgeladener Dateien
+- **Liste aller Dateien** mit:
+  - 📄 Dateiname (klickbar für Download)
+  - Dateigröße (formatiert)
+  - Upload-Datum
+  - 🗑️ Löschen-Button (nur bei Draft)
+- **Download**: Direkter Link über `document.php`
+- **Fehlende Dateien**: "file missing" Hinweis
+
+### Backend-Implementation
+- **Tabelle**: `llx_checks5_protocol_files`
+  - `fk_protocol` - Verknüpfung zum Protokoll
+  - `fk_checkpoint` - Verknüpfung zum Checkpoint
+  - `filename` - Original-Dateiname
+  - `filesize` - Dateigröße in Bytes
+  - `filepath` - Eindeutiger Pfad
+  - `date_creation` - Upload-Zeitstempel
+  - `fk_user_creat` - Upload-User
+- **Upload-Logik**: `dol_move_uploaded_file()`
+- **Sanitierung**: `dol_sanitizeFileName()`
+- **Verzeichnis**: Automatisches Anlegen bei Bedarf
+
+### Sicherheit
+- ✅ Nur Draft-Protokolle können Dateien hochladen
+- ✅ Dateigrößen-Validierung
+- ✅ Dateinamen-Sanitierung
+- ✅ Fehlerbehandlung mit Rollback
+- ✅ Entity-Unterstützung
+
+### Verwendung
+- Fotos von Mängeln hochladen
+- Prüfberichte als PDF anhängen
+- Messdaten dokumentieren
+- Nachweise für Compliance
+- **NEU in v1.0.6**: Backend komplett implementiert!
 
 ---
 

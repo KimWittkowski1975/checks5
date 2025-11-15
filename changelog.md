@@ -1,5 +1,27 @@
 # Checks5 Module - Changelog
 
+## Version 1.0.6 (aktuelle Entwicklung)
+
+### 🚀 File-Upload Backend Implementation
+
+#### Datei-Upload komplett implementiert:
+- **Backend-Logik** für Datei-Verarbeitung hinzugefügt
+- **Speicherort**: `DOL_DATA_ROOT/checks5/protocols/{protocol_ref}/`
+- **Datenbank-Integration**: Tabelle `llx_checks5_protocol_files`
+- **Validierung**: Max. 2MB, Dateinamen-Sanitierung, eindeutige Namen
+- **Anzeige**: Download-Links und Dateiinfo (Größe, Datum)
+- **Löschen**: Delete-Funktion für hochgeladene Dateien
+- **Sicherheit**: Nur Draft-Protokolle können Dateien hochladen/löschen
+
+#### Technische Details:
+- Form mit `enctype="multipart/form-data"`
+- Verwendung von `dol_move_uploaded_file()` und `dol_sanitizeFileName()`
+- Eindeutige Dateinamen durch Timestamp-Prefix
+- Automatisches Verzeichnis-Anlegen bei Bedarf
+- Datei-Validierung: Größe, Typ, Fehlerbehandlung
+
+---
+
 ## Version 1.0.5 (14.11.2025)
 
 ### ✨ Neue Checkpoint-Features
