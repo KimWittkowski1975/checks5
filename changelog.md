@@ -19,6 +19,8 @@
 - Eindeutige Dateinamen durch Timestamp-Prefix
 - Automatisches Verzeichnis-Anlegen bei Bedarf
 - Datei-Validierung: Größe, Typ, Fehlerbehandlung
+- **Umfassendes Logging** für Debugging (Upload-Prozess, Fehler, DB-Operationen)
+- **Detaillierte Fehlermeldungen** für alle PHP Upload-Errors
 
 ### 🔧 Admin-Bereich: Erweiterte Lösch-Funktionalität
 
@@ -38,6 +40,26 @@
 - ✅ Transaktions-Sicherheit mit Rollback
 - ✅ Warnung bei Löschen finalisierter Protokolle
 - ✅ Detaillierte Erfolgsmeldungen
+
+### 📁 Automatische Verzeichnis-Erstellung
+
+#### Verzeichnisse werden bei Modul-Aktivierung automatisch angelegt:
+- **`/var/lib/dolibarr/documents/checks5/`** - Haupt-Verzeichnis
+- **`/var/lib/dolibarr/documents/checks5/protocols/`** - Upload-Container
+- **Berechtigungen**: Automatisch 0755 (rwxr-xr-x)
+- **Owner**: www-data:www-data (Webserver)
+
+#### Vorteile:
+- ✅ Keine manuelle Konfiguration bei Installation nötig
+- ✅ Funktioniert bei Neuinstallationen automatisch
+- ✅ Verwendet Dolibarr-Standard-Funktionen (`dol_mkdir()`)
+- ✅ Kompatibel mit Multi-Company (Entity-Trennung)
+
+#### Dokumentation:
+- **README_FILE_STRUCTURE.md** erstellt
+- Vollständige Dokumentation der Verzeichnisstruktur
+- Troubleshooting-Guide
+- Backup/Restore Hinweise
 
 ---
 
