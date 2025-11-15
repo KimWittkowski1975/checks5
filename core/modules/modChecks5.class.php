@@ -53,7 +53,7 @@ class modChecks5 extends DolibarrModules
         $this->description = "Check Protocol Module for Projects";
 
         // Possible values for version are: 'development', 'experimental', 'dolibarr', 'dolibarr_deprecated' or a version string like 'x.y.z'
-        $this->version = '1.0.6';
+        $this->version = '1.0.7';
         
         // Key used in llx_const table to save module status enabled/disabled
         $this->const_name = 'MAIN_MODULE_'.strtoupper($this->name);
@@ -101,7 +101,7 @@ class modChecks5 extends DolibarrModules
         // Array to add new pages in new tabs
         $this->tabs = array();
         $this->tabs[] = array(
-            'data' => 'project:+protokolle:Protokolle:checks5@checks5:$user->hasRight(\'projet\', \'lire\'):/custom/checks5/project_protocols.php?id=__ID__'
+            'data' => 'project:+protokolle:Protokolle,Checks5Protocol,/checks5/class/protocol.class.php,countProtocolsForProject:checks5@checks5:$user->hasRight(\'projet\', \'lire\'):/custom/checks5/project_protocols.php?id=__ID__'
         );
 
         // Dictionaries

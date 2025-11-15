@@ -578,4 +578,26 @@ class Checks5Protocol extends CommonObject
         }
         return $this->fetchAll('DESC', 'date_creation', 0, 0, $filter);
     }
+
+    /**
+     * Count protocols for a project (used for project tab badge)
+     *
+     * @param  int    $project_id    Project ID
+     * @param  object $obj           Object (not used but required by interface)
+     * @return int                   Number of protocols
+     */
+    public function countProtocolsForProject($project_id, $obj = null)
+    {
+        $sql = "SELECT COUNT(rowid) as nb";
+        $sql .= " FROM " . MAIN_DB_PREFIX . "checks5_protocol";
+        $sql .= " WHERE fk_project = " . ((int) $project_id);
+        
+        $resql = $this->db->query($sql);
+        if ($resql) {
+            $obj_count = $this->db->fetch_object($resql);
+            $this->db->free($resql);
+            return $obj_count->nb;
+        }
+        return 0;
+    }
 }

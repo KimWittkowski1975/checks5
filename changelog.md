@@ -1,5 +1,20 @@
 # Checks5 Module - Changelog
 
+## Version 1.0.7 (15.11.2025)
+
+### ✨ Neue Features
+- **Protokoll-Anzahl Badge**: Tab "Protokolle" in der Projektansicht zeigt jetzt die Anzahl der Protokolle als Badge an
+  - Beispiel: "Protokolle (5)" wenn 5 Protokolle vorhanden sind
+  - Wird automatisch aktualisiert beim Öffnen der Projektseite
+  - Verwendet Dolibarr-Standard Badge-Styling
+
+### 🔧 Technische Änderungen
+- Neue Methode `countProtocolsForProject()` in `Checks5Protocol` Klasse
+- Erweiterte Tab-Deklaration in `modChecks5.class.php` mit Badge-Funktion
+- Verwendet Dolibarr's `complete_head_from_modules()` Standard-Mechanismus
+
+---
+
 ## Version 1.0.6 (aktuelle Entwicklung)
 
 ### 🚀 File-Upload Backend Implementation
