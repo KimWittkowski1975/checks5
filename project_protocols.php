@@ -58,7 +58,7 @@ if ($id > 0) {
  */
 
 // Generate combined report
-if ($action == 'generate_report' && !empty($toselect)) {
+if (($action == 'generate_report' || $massaction == 'generate_report') && !empty($toselect)) {
     require_once DOL_DOCUMENT_ROOT.'/core/lib/pdf.lib.php';
     require_once DOL_DOCUMENT_ROOT.'/core/lib/files.lib.php';
     
@@ -333,9 +333,8 @@ if ($num > 0) {
 
 print '</table>';
 print '</div>';
-print '</form>';
 
-// Selected protocols area for sorting
+// Selected protocols area for sorting (INSIDE the form)
 print '<div id="selected-protocols-area" style="display:none;">';
 print '<h3><span class="fa fa-sort"></span> '.$langs->trans("SelectedProtocolsOrder").'</h3>';
 print '<p class="opacitymedium">'.$langs->trans("DragToReorder").'</p>';
@@ -347,6 +346,8 @@ print '<span class="fa fa-file-pdf-o"></span> '.$langs->trans("GenerateCombinedR
 print '</button>';
 print '</div>';
 print '</div>';
+
+print '</form>';
 
 print '<script>
 $(document).ready(function() {

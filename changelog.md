@@ -1,5 +1,18 @@
 # Checks5 Module - Changelog
 
+## Version 1.0.9 (20.11.2025)
+
+### 🐛 Bugfix - Combined Report Generation
+- **KRITISCHER FIX**: Behebung des Problems beim Zusammenfügen von Protokollen zu einem Abschlussprotokoll
+- **Problem 1**: Form-Tag wurde zu früh geschlossen - das Hidden Field `protocol-order-field` war außerhalb des Formulars und wurde nicht übermittelt
+- **Problem 2**: Action-Parameter-Fehler - Button sendet `massaction=generate_report`, Code prüfte nur auf `action=generate_report`
+- **Lösung**: 
+  - Form-Tag verschoben, sodass alle relevanten Felder eingeschlossen sind
+  - Action-Handler akzeptiert jetzt beide Parameter: `$action` und `$massaction`
+- **Ergebnis**: Protokolle können jetzt wieder ausgewählt und zu einem kombinierten PDF-Bericht zusammengefügt werden
+
+---
+
 ## Version 1.0.8 (20.11.2025)
 
 ### 🔧 Installation & Deployment Fix
