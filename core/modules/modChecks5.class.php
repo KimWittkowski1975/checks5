@@ -53,7 +53,7 @@ class modChecks5 extends DolibarrModules
         $this->description = "Check Protocol Module for Projects";
 
         // Possible values for version are: 'development', 'experimental', 'dolibarr', 'dolibarr_deprecated' or a version string like 'x.y.z'
-        $this->version = '1.0.7';
+        $this->version = '1.0.8';
         
         // Key used in llx_const table to save module status enabled/disabled
         $this->const_name = 'MAIN_MODULE_'.strtoupper($this->name);
@@ -231,36 +231,57 @@ class modChecks5 extends DolibarrModules
      */
     public function init($options = '')
     {
-        global $conf;
+        global $conf, $db, $langs;
         
         $sql = array();
 
         // Permissions
         $this->remove($options);
 
+        // Load all SQL tables - first try with _load_tables
         $result = $this->_load_tables('/checks5/sql/');
         
-        if ($result >= 0) {
-            // Create necessary directories for file uploads
-            require_once DOL_DOCUMENT_ROOT.'/core/lib/files.lib.php';
+        if ($result < 0) {
+            // If _load_tables fails, try loading the main SQL file directly
+            dol_syslog("checks5: _load_tables failed, trying direct SQL execution", LOG_WARNING);
             
-            $upload_dir = DOL_DATA_ROOT.'/checks5';
-            if (!dol_is_dir($upload_dir)) {
-                dol_mkdir($upload_dir);
+            $sqlfile = DOL_DOCUMENT_ROOT.'/custom/checks5/sql/llx_checks5.sql';
+            if (file_exists($sqlfile)) {
+                $sql_content = file_get_contents($sqlfile);
+                if ($sql_content) {
+                    // Split by semicolon and execute each statement
+                    $statements = array_filter(array_map('trim', explode(';', $sql_content)));
+                    foreach ($statements as $statement) {
+                        if (!empty($statement) && !preg_match('/^\s*--/', $statement)) {
+                            $resql = $db->query($statement);
+                            if (!$resql) {
+                                dol_syslog("checks5: Error executing SQL: ".$db->lasterror(), LOG_ERR);
+                            }
+                        }
+                    }
+                }
             }
-            
-            $protocols_dir = DOL_DATA_ROOT.'/checks5/protocols';
-            if (!dol_is_dir($protocols_dir)) {
-                dol_mkdir($protocols_dir);
-            }
-            
-            // Set proper permissions
-            if (is_dir($upload_dir)) {
-                @chmod($upload_dir, 0755);
-            }
-            if (is_dir($protocols_dir)) {
-                @chmod($protocols_dir, 0755);
-            }
+        }
+        
+        // Create necessary directories for file uploads
+        require_once DOL_DOCUMENT_ROOT.'/core/lib/files.lib.php';
+        
+        $upload_dir = DOL_DATA_ROOT.'/checks5';
+        if (!dol_is_dir($upload_dir)) {
+            dol_mkdir($upload_dir);
+        }
+        
+        $protocols_dir = DOL_DATA_ROOT.'/checks5/protocols';
+        if (!dol_is_dir($protocols_dir)) {
+            dol_mkdir($protocols_dir);
+        }
+        
+        // Set proper permissions
+        if (is_dir($upload_dir)) {
+            @chmod($upload_dir, 0755);
+        }
+        if (is_dir($protocols_dir)) {
+            @chmod($protocols_dir, 0755);
         }
 
         return $this->_init($sql, $options);

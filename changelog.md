@@ -1,5 +1,27 @@
 # Checks5 Module - Changelog
 
+## Version 1.0.8 (20.11.2025)
+
+### 🔧 Installation & Deployment Fix
+- **Komplette SQL-Installation**: Neue `llx_checks5.sql` erstellt mit ALLEN Tabellen
+- **Verbesserte Installation**: Automatische Fallback-Logik wenn `_load_tables()` fehlschlägt
+- **Manuelle Installation**: `MANUAL_INSTALL.sql` für manuelle Tabellen-Erstellung
+- **Robustheit**: Modul kann jetzt auf neuen Servern problemlos installiert werden
+- **Tabellen-Check**: Verwendet `CREATE TABLE IF NOT EXISTS` für sichere Installation
+
+### 📋 Vollständige Tabellen-Liste:
+1. `llx_checks5_category` - Kategorien für Checkpoints
+2. `llx_checks5_checkpoint` - Checkpoint-Definitionen
+3. `llx_checks5_checkpoint_answer` - Vordefinierte Antwortoptionen
+4. `llx_checks5_template` - Vorlagen für Checks
+5. `llx_checks5_template_checkpoint` - Verknüpfung Template-Checkpoint
+6. `llx_checks5_template_project` - Verknüpfung Template-Projekt
+7. `llx_checks5_protocol` - Durchgeführte Protokolle
+8. `llx_checks5_protocol_answer` - Protokoll-Antworten
+9. `llx_checks5_protocol_files` - Hochgeladene Dateien
+
+---
+
 ## Version 1.0.7 (15.11.2025)
 
 ### ✨ Neue Features
