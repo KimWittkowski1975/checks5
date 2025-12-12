@@ -97,9 +97,10 @@ if (empty($reshook)) {
         
         if ($template_id > 0) {
             // Get checkpoints with answers
-            $sql_checkpoints = "SELECT c.*, tc.position, pa.answer, pa.comments";
+            $sql_checkpoints = "SELECT c.*, cat.label as category_name, tc.position, pa.answer, pa.comments";
             $sql_checkpoints .= " FROM ".MAIN_DB_PREFIX."checks5_template_checkpoint tc";
             $sql_checkpoints .= " LEFT JOIN ".MAIN_DB_PREFIX."checks5_checkpoint c ON c.rowid = tc.fk_checkpoint";
+            $sql_checkpoints .= " LEFT JOIN ".MAIN_DB_PREFIX."checks5_category cat ON cat.rowid = c.fk_category";
             $sql_checkpoints .= " LEFT JOIN ".MAIN_DB_PREFIX."checks5_protocol_answer pa ON pa.fk_protocol = ".$object->id." AND pa.fk_checkpoint = c.rowid";
             $sql_checkpoints .= " WHERE tc.fk_template = ".$object->fk_template;
             $sql_checkpoints .= " ORDER BY tc.position";
@@ -108,19 +109,34 @@ if (empty($reshook)) {
             $checkpoints = array();
             if ($resql_checkpoints) {
                 while ($obj_checkpoint = $db->fetch_object($resql_checkpoints)) {
-                    $checkpoints[] = $obj_checkpoint;
+                    // Convert object to array for PDF function
+                    $checkpoints[] = array(
+                        'rowid' => $obj_checkpoint->rowid,
+                        'ref' => $obj_checkpoint->ref,
+                        'label' => $obj_checkpoint->label,
+                        'question' => $obj_checkpoint->description,
+                        'answer' => $obj_checkpoint->answer,
+                        'comments' => $obj_checkpoint->comments,
+                        'required' => $obj_checkpoint->required,
+                        'category_name' => $obj_checkpoint->category_name,
+                        'position' => $obj_checkpoint->position
+                    );
                 }
             }
             
             // Generate PDF
-            $pdf_result = generateProtocolPDF($object, $checkpoints, $template_id, $conf, $langs, $db);
+            require_once DOL_DOCUMENT_ROOT.'/core/class/commonobject.class.php';
+            $mysoc = new Societe($db);
+            $mysoc->setMysoc($conf);
             
-            if ($pdf_result['success']) {
+            $pdf_filepath = generateProtocolPDF($object, $checkpoints, $template_id, $db, $langs, $user, $conf, $mysoc);
+            
+            if ($pdf_filepath && file_exists($pdf_filepath)) {
                 // Redirect to PDF
-                header("Location: ".DOL_URL_ROOT.'/document.php?modulepart=checks5&file=protocols/'.$object->ref.'/'.basename($pdf_result['filepath']));
+                header("Location: ".DOL_URL_ROOT.'/document.php?modulepart=checks5&file=protocols/'.$object->ref.'/'.basename($pdf_filepath));
                 exit;
             } else {
-                setEventMessages("Error generating PDF: ".$pdf_result['error'], null, 'errors');
+                setEventMessages("Error generating PDF", null, 'errors');
             }
         } else {
             setEventMessages("No default PDF template found. Please create one in Admin → Setup → PDF Templates.", null, 'errors');
