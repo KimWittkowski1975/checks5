@@ -98,7 +98,7 @@ if (empty($reshook)) {
         if ($template_id > 0) {
             // Get checkpoints with answers
             $sql_checkpoints = "SELECT c.rowid, c.label, c.description, c.is_mandatory, ";
-            $sql_checkpoints .= " cat.label as category_name, tc.position, pa.answer, pa.comments";
+            $sql_checkpoints .= " cat.label as category_name, tc.position, pa.answer_value";
             $sql_checkpoints .= " FROM ".MAIN_DB_PREFIX."checks5_template_checkpoint tc";
             $sql_checkpoints .= " LEFT JOIN ".MAIN_DB_PREFIX."checks5_checkpoint c ON c.rowid = tc.fk_checkpoint";
             $sql_checkpoints .= " LEFT JOIN ".MAIN_DB_PREFIX."checks5_category cat ON cat.rowid = c.fk_category";
@@ -116,8 +116,8 @@ if (empty($reshook)) {
                         'ref' => 'CHK-'.$obj_checkpoint->rowid,
                         'label' => $obj_checkpoint->label,
                         'question' => $obj_checkpoint->description,
-                        'answer' => $obj_checkpoint->answer,
-                        'comments' => $obj_checkpoint->comments,
+                        'answer' => $obj_checkpoint->answer_value,
+                        'comments' => '', // No comments field in database
                         'required' => $obj_checkpoint->is_mandatory,
                         'category_name' => $obj_checkpoint->category_name,
                         'position' => $obj_checkpoint->position
