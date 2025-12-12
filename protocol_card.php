@@ -124,6 +124,15 @@ if (empty($reshook)) {
                 }
             }
             
+            // Debug: Log checkpoint count
+            dol_syslog("Checks5 PDF: Found ".count($checkpoints)." checkpoints for protocol ".$object->ref, LOG_DEBUG);
+            if (empty($checkpoints)) {
+                setEventMessages("No checkpoints found for this protocol", null, 'warnings');
+                $action = '';
+                $error++;
+            }
+            
+            if (!$error) {
             // Generate PDF
             require_once DOL_DOCUMENT_ROOT.'/core/class/commonobject.class.php';
             $mysoc = new Societe($db);
@@ -131,12 +140,13 @@ if (empty($reshook)) {
             
             $pdf_filepath = generateProtocolPDF($object, $checkpoints, $template_id, $db, $langs, $user, $conf, $mysoc);
             
-            if ($pdf_filepath && file_exists($pdf_filepath)) {
-                // Redirect to PDF
-                header("Location: ".DOL_URL_ROOT.'/document.php?modulepart=checks5&file=protocols/'.$object->ref.'/'.basename($pdf_filepath));
-                exit;
-            } else {
-                setEventMessages("Error generating PDF", null, 'errors');
+                if ($pdf_filepath && file_exists($pdf_filepath)) {
+                    // Redirect to PDF
+                    header("Location: ".DOL_URL_ROOT.'/document.php?modulepart=checks5&file=protocols/'.$object->ref.'/'.basename($pdf_filepath));
+                    exit;
+                } else {
+                    setEventMessages("Error generating PDF", null, 'errors');
+                }
             }
         } else {
             setEventMessages("No default PDF template found. Please create one in Admin → Setup → PDF Templates.", null, 'errors');

@@ -135,6 +135,8 @@ function generateProtocolPDF($protocol, $checkpoints, $template_id, $db, $langs,
     $pdf->SetFont('helvetica', '', 9);
     $alternateRow = false;
     
+    dol_syslog("Checks5 PDF: Rendering ".count($checkpoints)." checkpoints", LOG_DEBUG);
+    
     foreach ($checkpoints as $checkpoint) {
         $pageHeight = ($template->page_orientation === 'portrait') ? 297 : 210;
         if ($currentY + $template->row_height > $pageHeight - $margins['bottom']) {
@@ -168,6 +170,8 @@ function generateProtocolPDF($protocol, $checkpoints, $template_id, $db, $langs,
         foreach ($table_columns as $col) {
             $content = getCheckpointFieldContent($col['field'], $checkpoint, $conf, $langs);
             $colWidth = isset($col['calculated_width']) ? $col['calculated_width'] : $col['width'];
+            
+            dol_syslog("Checks5 PDF: Field ".$col['field']." = '".$content."'", LOG_DEBUG);
             
             $pdf->SetXY($x, $currentY);
             $pdf->MultiCell($colWidth, $template->row_height, $content, 1, 'L', true, 0);
