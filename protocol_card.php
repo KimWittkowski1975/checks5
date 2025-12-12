@@ -82,6 +82,52 @@ if (empty($reshook)) {
         }
     }
 
+    // Generate PDF action
+    if ($action == 'generate_pdf' && $object->id > 0) {
+        require_once './lib/pdf_protocol_checks5.lib.php';
+        
+        // Get default template
+        $sql_tpl = "SELECT rowid FROM ".MAIN_DB_PREFIX."checks5_protocol_pdf_templates WHERE is_default = 1 AND is_active = 1 LIMIT 1";
+        $resql_tpl = $db->query($sql_tpl);
+        $template_id = 0;
+        if ($resql_tpl && $db->num_rows($resql_tpl) > 0) {
+            $obj_tpl = $db->fetch_object($resql_tpl);
+            $template_id = $obj_tpl->rowid;
+        }
+        
+        if ($template_id > 0) {
+            // Get checkpoints with answers
+            $sql_checkpoints = "SELECT c.*, tc.position, pa.answer, pa.comments";
+            $sql_checkpoints .= " FROM ".MAIN_DB_PREFIX."checks5_template_checkpoint tc";
+            $sql_checkpoints .= " LEFT JOIN ".MAIN_DB_PREFIX."checks5_checkpoint c ON c.rowid = tc.fk_checkpoint";
+            $sql_checkpoints .= " LEFT JOIN ".MAIN_DB_PREFIX."checks5_protocol_answer pa ON pa.fk_protocol = ".$object->id." AND pa.fk_checkpoint = c.rowid";
+            $sql_checkpoints .= " WHERE tc.fk_template = ".$object->fk_template;
+            $sql_checkpoints .= " ORDER BY tc.position";
+            
+            $resql_checkpoints = $db->query($sql_checkpoints);
+            $checkpoints = array();
+            if ($resql_checkpoints) {
+                while ($obj_checkpoint = $db->fetch_object($resql_checkpoints)) {
+                    $checkpoints[] = $obj_checkpoint;
+                }
+            }
+            
+            // Generate PDF
+            $pdf_result = generateProtocolPDF($object, $checkpoints, $template_id, $conf, $langs, $db);
+            
+            if ($pdf_result['success']) {
+                // Redirect to PDF
+                header("Location: ".DOL_URL_ROOT.'/document.php?modulepart=checks5&file=protocols/'.$object->ref.'/'.basename($pdf_result['filepath']));
+                exit;
+            } else {
+                setEventMessages("Error generating PDF: ".$pdf_result['error'], null, 'errors');
+            }
+        } else {
+            setEventMessages("No default PDF template found. Please create one in Admin → Setup → PDF Templates.", null, 'errors');
+        }
+        $action = '';
+    }
+    
     // Cancel
     if ($cancel) {
         if ($action != 'addline' && $action != 'editline') {
@@ -531,9 +577,20 @@ if ($action == 'create') {
         // Action buttons
         print '<div class="tabsAction">';
         
-        // Print PDF button
-        if ($object->id > 0) {
-            print '<a class="butAction" href="protocol_print.php?id='.$object->id.'" target="_blank">'.$langs->trans('PrintPDF').'</a>';
+        // Print PDF button (available for validated protocols)
+        if ($object->id > 0 && $object->status > 0) {
+            // Check if default template exists
+            $sql_tpl = "SELECT rowid FROM ".MAIN_DB_PREFIX."checks5_protocol_pdf_templates WHERE is_default = 1 AND is_active = 1 LIMIT 1";
+            $resql_tpl = $db->query($sql_tpl);
+            if ($resql_tpl && $db->num_rows($resql_tpl) > 0) {
+                print '<a class="butAction" href="'.$_SERVER["PHP_SELF"].'?id='.$object->id.'&action=generate_pdf&token='.newToken().'" target="_blank">';
+                print img_picto('', 'pdf', 'class="paddingright"');
+                print $langs->trans('PrintPDF').'</a>';
+            } else {
+                print '<a class="butActionRefused classfortooltip" href="#" title="Please create a PDF template first">';
+                print img_picto('', 'pdf', 'class="paddingright opacitymedium"');
+                print $langs->trans('PrintPDF').'</a>';
+            }
         }
         
         // Delete button (only for draft protocols)
