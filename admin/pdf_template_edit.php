@@ -84,7 +84,6 @@ if ($action == 'save') {
     
     // Header configuration
     $header_enabled = GETPOST('header_enabled', 'int') ? 1 : 0;
-    $header_position = GETPOST('header_position', 'alpha');
     $header_fields = GETPOST('header_fields', 'array');
     $header_height = GETPOST('header_height', 'int');
     
@@ -121,7 +120,6 @@ if ($action == 'save') {
         $sql .= " page_format = '".$db->escape($page_format)."',";
         $sql .= " page_orientation = '".$db->escape($page_orientation)."',";
         $sql .= " header_enabled = ".$header_enabled.",";
-        $sql .= " header_position = '".$db->escape($header_position)."',";
         $sql .= " header_fields = '".$db->escape(json_encode($header_fields))."',";
         $sql .= " header_height = ".$header_height.",";
         $sql .= " table_columns = '".$db->escape(json_encode($columns))."',";
@@ -132,7 +130,7 @@ if ($action == 'save') {
         // Insert
         $sql = "INSERT INTO ".MAIN_DB_PREFIX."checks5_protocol_pdf_templates (";
         $sql .= " entity, name, description, page_format, page_orientation,";
-        $sql .= " header_enabled, header_position, header_fields, header_height,";
+        $sql .= " header_enabled, header_fields, header_height,";
         $sql .= " table_columns, row_height, date_creation, fk_user_creat";
         $sql .= ") VALUES (";
         $sql .= " ".$conf->entity.",";
@@ -141,7 +139,6 @@ if ($action == 'save') {
         $sql .= " '".$db->escape($page_format)."',";
         $sql .= " '".$db->escape($page_orientation)."',";
         $sql .= " ".$header_enabled.",";
-        $sql .= " '".$db->escape($header_position)."',";
         $sql .= " '".$db->escape(json_encode($header_fields))."',";
         $sql .= " ".$header_height.",";
         $sql .= " '".$db->escape(json_encode($columns))."',";
@@ -223,16 +220,6 @@ print '<table class="border centpercent">';
 $header_enabled = $template ? $template->header_enabled : 0;
 print '<tr><td class="titlefieldcreate">'.$langs->trans("EnableHeader").'</td>';
 print '<td><input type="checkbox" name="header_enabled" value="1"'.($header_enabled ? ' checked' : '').'></td></tr>';
-
-// Header position
-print '<tr><td>'.$langs->trans("HeaderPosition").'</td>';
-print '<td><select name="header_position" class="flat">';
-$positions = array('top' => 'Top', 'bottom' => 'Bottom');
-$current_position = $template ? $template->header_position : 'top';
-foreach ($positions as $key => $label) {
-    print '<option value="'.$key.'"'.($current_position == $key ? ' selected' : '').'>'.$label.'</option>';
-}
-print '</select></td></tr>';
 
 // Header height
 $header_height = $template ? $template->header_height : 30;
